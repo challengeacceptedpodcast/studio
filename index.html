@@ -233,7 +233,8 @@ const lesen = key => dbTx('readonly', s => s.get(key));
 const warteschlange = []; const imSpeicher = new Map();
 let laeuft = 0, hochgeladen = 0, gesamt = 0, fertigInfo = null;
 function blobZuB64(b) { return new Promise((ok, nein) => { const f = new FileReader();
-  f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = nein; f.readAsDataURL(b); }); }
+  f.onload = () => { const t = String(f.result); const i = t.indexOf('base64,'); ok(i >= 0 ? t.slice(i + 7) : ''); };
+  f.onerror = nein; f.readAsDataURL(b); }); }
 function einreihen(key, eintrag) { gesamt++; warteschlange.push(key); imSpeicher.set(key, eintrag); pumpen(); }
 async function pumpen() {
   while (laeuft < 2 && warteschlange.length) {
@@ -256,16 +257,25 @@ async function pumpen() {
   }
   fortschritt();
 }
+const offeneLesen = () => { try { return JSON.parse(localStorage.getItem('ca_offen') || '[]'); } catch (e) { return []; } };
+const offeneSchreiben = l => { try { localStorage.setItem('ca_offen', JSON.stringify(l)); } catch (e) {} };
 function fortschritt() {
   const p = gesamt ? Math.round(100 * hochgeladen / gesamt) : 100;
   $('f-balken').style.width = p + '%';
+  if (!fertigInfo && !warteschlange.length && !laeuft && offeneLesen().length) fertigInfo = offeneLesen()[0];
   if (fertigInfo && !warteschlange.length && !laeuft) abschliessen();
   if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'upload', p}));
 }
 async function abschliessen() {
   const info = fertigInfo; fertigInfo = null;
   try {
-    await senden({typ: 'fertig', lauf: info.lauf, info}, 10);
+    const alt = {raum, schluessel};
+    if (info._raum) { raum = info._raum; schluessel = info._k; }
+    const sauber = Object.assign({}, info); delete sauber._raum; delete sauber._k;
+    try { await senden({typ: 'fertig', lauf: info.lauf, info: sauber}, 10); }
+    finally { raum = alt.raum || raum; schluessel = alt.schluessel || schluessel; }
+    offeneSchreiben(offeneLesen().filter(x => x.lauf !== info.lauf));
+    if (offeneLesen().length) { setTimeout(fortschritt, 500); }
     $('f-titel').textContent = 'Fertig hochgeladen ✅';
     $('f-text').textContent = rolle === 'gast' ? 'Danke! Du kannst die Seite jetzt schließen.' :
       'Alles da. Die Podcast-Zentrale holt die Aufnahme automatisch.';
@@ -407,6 +417,8 @@ async function starten(l) {
     fertigInfo = {lauf, teile: nr, mime: rec.mimeType || typ, start_ms: Math.round(startMs + (rolle === 'gast' ? versatz : 0)),
       ende_ms: Math.round(Date.now() + (rolle === 'gast' ? versatz : 0)), uhr_genau_ms: pings.length ?
       Math.min(...pings.map(p => p.rtt)) / 2 : null, breite: s.width, hoehe: s.height, quer: quer(), geraet: navigator.userAgent};
+    fertigInfo._raum = raum; fertigInfo._k = schluessel;
+    offeneSchreiben(offeneLesen().concat([fertigInfo]));
     rec = null; $('rec').classList.remove('an');
     zeige('s-ende'); $('studio').classList.remove('an'); fortschritt();
   };
@@ -540,7 +552,9 @@ async function start() {
     document.body.innerHTML = '<div class="seite an"><h1>Bitte anderen Browser nutzen</h1><p>Öffne den Link in Safari (iPhone) oder Chrome (Android).</p></div>';
     return;
   }
-  await dbOeffnen(); altesNachholen();
+  await dbOeffnen(); await altesNachholen();
+  if (gesamt || offeneLesen().length) { zeige('s-ende'); $('f-titel').textContent = 'Letzte Aufnahme wird noch hochgeladen …';
+    fortschritt(); return; }
   $('m-fest').textContent = FEST;
   if (mitPasswort) { zeige('s-pw'); return; }
   if (rolle === 'gast') {
