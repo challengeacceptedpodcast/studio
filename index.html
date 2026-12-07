@@ -445,9 +445,37 @@ $('g-auflegen').onclick = () => {
 };
 $('v-kamera').onclick = async () => {
   try { await kameraAn(); $('v-kamera').hidden = true; $('v-test').hidden = false; msg('v-msg', ''); }
-  catch (e) { msg('v-msg', 'Kamera/Mikrofon nicht erlaubt. Bitte in den Browser-Einstellungen erlauben und die Seite neu laden. (' + e.name + ')', true); }
+  catch (e) { kameraHilfe(e); }
 };
+const ua = navigator.userAgent;
+const istIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const imAppBrowser = /WhatsApp|Instagram|FBAN|FBAV|Line\//.test(ua) || (istIOS && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua));
+function kameraHilfe(e) {
+  const d = $('v-msg'); d.innerHTML = '';
+  const box = document.createElement('div'); box.className = 'hinweis fehler';
+  let schritte;
+  if (imAppBrowser) schritte = ['Du bist im Browser von WhatsApp/Instagram – dort geht die Kamera oft nicht.',
+    istIOS ? 'Tippe oben rechts auf das Kompass-Symbol bzw. „…“ → „In Safari öffnen“.' : 'Tippe oben rechts auf „⋮“ → „In Chrome öffnen“.',
+    'Dann dort nochmal auf „Kamera & Mikrofon erlauben“ tippen.'];
+  else if (istIOS && /CriOS/.test(ua)) schritte = ['iPhone-Einstellungen öffnen → Apps → Chrome.',
+    'Kamera und Mikrofon einschalten.', 'Zurück zu Chrome, Seite neu laden und nochmal tippen.'];
+  else if (istIOS) schritte = ['In Safari neben der Adresse auf „aA“ tippen → „Website-Einstellungen“.',
+    'Kamera: „Erlauben“ – Mikrofon: „Erlauben“.', 'Seite neu laden und nochmal tippen.',
+    'Geht es nicht: iPhone-Einstellungen → Apps → Safari → Kamera und Mikrofon auf „Fragen“ oder „Erlauben“.'];
+  else schritte = ['Oben links neben der Adresse auf das Symbol (Schloss bzw. Regler) tippen → „Berechtigungen“.',
+    'Kamera und Mikrofon auf „Zulassen“ stellen.', 'Seite neu laden und nochmal tippen.',
+    'Geht es nicht: Handy-Einstellungen → Apps → Chrome → Berechtigungen → Kamera und Mikrofon erlauben.'];
+  box.innerHTML = '<b>Kamera oder Mikrofon ist gesperrt – so erlaubst du es:</b>';
+  const ol = document.createElement('ol'); ol.style.margin = '8px 0 0'; ol.style.paddingLeft = '22px';
+  schritte.forEach(t => { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+  box.appendChild(ol);
+  const k = document.createElement('p'); k.className = 'klein'; k.textContent = 'Technischer Hinweis: ' + (e && e.name || '');
+  box.appendChild(k); d.appendChild(box);
+}
 $('v-rein').onclick = insStudio;
+if (imAppBrowser) { const h = document.createElement('div'); h.className = 'hinweis fehler';
+  h.textContent = '⚠️ Bitte diese Seite in ' + (istIOS ? 'Safari' : 'Chrome') + ' öffnen (oben rechts „…“ → „Im Browser öffnen“). Im WhatsApp-Browser funktioniert die Kamera oft nicht.';
+  $('v-kamera').before(h); }
 
 $('e-ok').onclick = async () => {
   url = $('e-url').value.trim(); schluessel = $('e-k').value.trim();
