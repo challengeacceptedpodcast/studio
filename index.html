@@ -40,8 +40,12 @@ label{display:block;margin-top:14px;font-weight:600}
 /* Gespraech */
 #studio{position:fixed;inset:0;background:#000;display:none}
 #studio.an{display:block}
-#fern{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#ich{position:absolute;right:12px;top:12px;width:28%;max-width:260px;border-radius:10px;border:2px solid #fff3;transform:scaleX(-1);background:#111}
+#bilder{position:absolute;inset:0;display:grid;grid-template-columns:1fr;grid-auto-rows:1fr;gap:4px;background:#000}
+#bilder.viele{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+#bilder video{width:100%;height:100%;object-fit:contain;background:#000;min-height:0}
+#bilder video[hidden]{display:none}
+#ich{transform:scaleX(-1);background:#111}
+#bilder:not(.viele) #ich{position:absolute;right:12px;top:12px;width:28%;max-width:260px;height:auto;border-radius:10px;border:2px solid #fff3}
 #leiste{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
   display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,#000c)}
 #leiste button{margin:0;width:auto;flex:1;min-height:50px;font-size:16px}
@@ -77,11 +81,11 @@ label{display:block;margin-top:14px;font-weight:600}
 <section class="seite" id="s-mira">
   <div class="logo"><img src="motiv.jpg" alt=""><div class="t">Challenge<span>Accepted</span><small>Studio · Hinschauen. Hinterfragen. Handeln.</small></div></div>
   <h1>Neues Ferngespräch</h1>
-  <p>Tippe auf „Gespräch anlegen“. Dann schickst du den Link an deinen Gast.</p>
+  <p>Tippe auf „Gespräch anlegen“. Dann schickst du den Link an deine Gäste (bis zu 3 – also max. 4 Personen).</p>
   <button id="m-neu">Gespräch anlegen</button>
   <div id="m-raum" hidden>
     <div class="karte">
-      <p><b>Link für deinen Gast</b> (gilt 2 Tage):</p>
+      <p><b>Link für deine Gäste</b> (gilt 2 Tage, max. 3 Gäste):</p>
       <div class="link" id="m-link"></div>
       <button id="m-teilen">Link per WhatsApp senden</button>
       <button class="zweit" id="m-kopie">Link kopieren</button>
@@ -118,6 +122,7 @@ label{display:block;margin-top:14px;font-weight:600}
   <h1 id="v-titel">Willkommen!</h1>
   <div class="hinweis">📱 Handy <b>quer</b> halten und hinstellen (z. B. an ein Glas lehnen).</div>
   <div class="hinweis">🎧 <b>Kopfhörer</b> tragen – sonst hallt es in der Aufnahme.</div>
+  <div class="hinweis">📶 Bitte <b>WLAN</b> nutzen (ca. 10 Mbit/s Upload, bei 3–4 Personen wichtig).</div>
   <div class="hinweis">🔋 Handy ans <b>Ladekabel</b>, Bildschirm bleibt an. Andere Apps schließen.</div>
   <div class="hinweis">🔴 Mira <b>startet und beendet</b> die Aufnahme. Du siehst oben „● REC“, solange aufgenommen wird.</div>
   <div class="hinweis">✅ <b>Nach dem Gespräch:</b> Seite bitte offen lassen, bis <b>„✅ 100 %“</b> erscheint – meist nur wenige Sekunden. Erst dann schließen.</div>
@@ -144,8 +149,7 @@ label{display:block;margin-top:14px;font-weight:600}
 
 <!-- Gespraech -->
 <div id="studio">
-  <video id="fern" playsinline autoplay></video>
-  <video id="ich" playsinline muted autoplay></video>
+  <div id="bilder"><video id="ich" playsinline muted autoplay></video></div>
   <div id="status">Verbinde …</div>
   <div id="zaehler"></div>
   <div id="drehen"><div>🔄<br>Bitte das Handy <b>quer</b> drehen.</div></div>
@@ -194,9 +198,10 @@ const msg = (id, text, fehler) => { const d = $(id); d.innerHTML = ''; if (!text
 async function senden(daten, versuche = 6) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url, {method: 'POST', body: JSON.stringify(Object.assign({k: schluessel, raum}, daten))});
+      const r = await fetch(url, {method: 'POST', body: JSON.stringify(Object.assign({k: schluessel, raum, wer: ich}, daten))});
       const j = await r.json();
       if (j.ok) return j;
+      if (j.fehler === 'voll') throw Object.assign(new Error('Das Gespräch ist voll (max. 4 Personen).'), {endgueltig: true});
       if (j.fehler === 'schluessel') throw Object.assign(new Error('Link ungültig oder abgelaufen.'), {endgueltig: true});
       throw new Error(j.fehler || 'Fehler');
     } catch (e) {
@@ -204,11 +209,6 @@ async function senden(daten, versuche = 6) {
       await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** i)));
     }
   }
-}
-async function holen(was) {
-  const q = new URLSearchParams({k: schluessel, raum, was});
-  const r = await fetch(url + '?' + q); const j = await r.json();
-  return j.ok ? j.wert : null;
 }
 
 // ---------- Zwischenspeicher fuer Video-Stuecke (bleibt bei Netzproblemen erhalten) ----------
@@ -247,9 +247,7 @@ async function pumpen() {
       try {
         const e = imSpeicher.get(key) || await lesen(key);
         if (e) {
-          const alt = {raum, schluessel}; raum = e.raum; schluessel = e.k;
-          try { await senden({typ: 'teil', lauf: e.lauf, nr: e.nr, daten: await blobZuB64(e.blob)}, 8); }
-          finally { raum = alt.raum || raum; schluessel = alt.schluessel || schluessel; }
+          await senden({typ: 'teil', raum: e.raum, k: e.k, wer: e.wer || '', lauf: e.lauf, nr: e.nr, daten: await blobZuB64(e.blob)}, 8);
           await entfernen(key);
         }
         imSpeicher.delete(key); hochgeladen++;
@@ -269,16 +267,14 @@ function fortschritt() {
   $('f-prozent').textContent = (p >= 100 && !fertigInfo && !offeneLesen().length && !warteschlange.length && !laeuft && gesamt ? '✅ 100' : p) + ' %';
   if (!fertigInfo && !warteschlange.length && !laeuft && offeneLesen().length) fertigInfo = offeneLesen()[0];
   if (fertigInfo && !warteschlange.length && !laeuft) abschliessen();
-  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'upload', p}));
+  if (rolle === 'gast') anMira({t: 'upload', p});
 }
 async function abschliessen() {
   const info = fertigInfo; fertigInfo = null;
   try {
-    const alt = {raum, schluessel};
-    if (info._raum) { raum = info._raum; schluessel = info._k; }
-    const sauber = Object.assign({}, info); delete sauber._raum; delete sauber._k;
-    try { await senden({typ: 'fertig', lauf: info.lauf, info: sauber}, 10); }
-    finally { raum = alt.raum || raum; schluessel = alt.schluessel || schluessel; }
+    const sauber = Object.assign({}, info); delete sauber._raum; delete sauber._k; delete sauber._wer;
+    await senden(Object.assign({typ: 'fertig', lauf: info.lauf, info: sauber},
+      info._raum ? {raum: info._raum, k: info._k, wer: info._wer || ''} : {}), 10);
     offeneSchreiben(offeneLesen().filter(x => x.lauf !== info.lauf));
     if (offeneLesen().length) { setTimeout(fortschritt, 500); }
     $('f-titel').textContent = 'Fertig hochgeladen ✅';
@@ -317,82 +313,117 @@ let wachSperre = null;
 async function wachHalten() { try { wachSperre = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && studioAn) wachHalten(); });
 
-// ---------- Videoanruf (direkt, verschluesselt) ----------
-let pc = null, kanal = null, studioAn = false, versatz = 0, angebotId = '', pollTimer = null;
+// ---------- Videoanruf (direkt, verschluesselt; bis zu 4 Personen, jeder mit jedem) ----------
+const PERSONEN = ['mira', 'gast1', 'gast2', 'gast3'];
+const rang = w => PERSONEN.indexOf(w);
+const nameVon = w => w === 'mira' ? 'Mira' : 'Gast ' + w.slice(4);
+let ich = rolle === 'mira' ? 'mira' : '';
+const verb = {};  // pro Person: {pc, kanal, id, seit, weg, video}
+let studioAn = false, versatz = 0, pollTimer = null, lageLaeuft = false;
 const status = t => { $('status').textContent = t; };
-function pcNeu() {
-  if (pc) try { pc.close(); } catch (e) {}
-  pc = new RTCPeerConnection({iceServers: STUN});
-  strom.getTracks().forEach(t => pc.addTrack(t, strom));
-  pc.ontrack = e => { if ($('fern').srcObject !== e.streams[0]) $('fern').srcObject = e.streams[0]; };
-  pc.onconnectionstatechange = () => {
-    const s = pc.connectionState;
-    if (s === 'connected') { status('Verbunden 🔒'); bitrateBegrenzen(); }
-    if (s === 'failed' || s === 'disconnected') { status('Verbindung weg – verbinde neu … (Aufnahme läuft weiter)');
-      if (rolle === 'gast' && s === 'failed') setTimeout(gastVerbinden, 2000); }
+let statusFest = 0;
+const meldung = t => { status(t); statusFest = Date.now() + 6000; };
+const verbunden = () => Object.keys(verb).filter(p => verb[p].pc && verb[p].pc.connectionState === 'connected');
+function anzeigen() {  // 1 Gegenueber: gross + ich klein; ab 3 Personen: Raster 2x2
+  const b = $('bilder');
+  const sichtbar = Object.keys(verb).filter(p => verb[p].video && ['connected', 'disconnected'].includes(verb[p].pc.connectionState));
+  Object.keys(verb).forEach(p => { if (verb[p].video) verb[p].video.hidden = !sichtbar.includes(p); });
+  b.classList.toggle('viele', sichtbar.length >= 2);
+  const n = verbunden().length;
+  if (Date.now() > statusFest) status((rec ? '● ' : '') + (n ? 'Verbunden 🔒 · ' + (n + 1) + ' Personen' : (rolle === 'mira' ? 'Warte auf Gäste …' : 'Warte auf Mira …')));
+}
+function verbindungNeu(p) {
+  const alt = verb[p];
+  if (alt) { try { alt.pc.close(); } catch (e) {} }
+  const v = {pc: new RTCPeerConnection({iceServers: STUN}), kanal: null, id: '', seit: Date.now(), weg: 0,
+    video: alt && alt.video};
+  if (!v.video) {
+    v.video = document.createElement('video'); v.video.playsInline = true; v.video.autoplay = true;
+    v.video.setAttribute('playsinline', ''); v.video.title = nameVon(p); $('bilder').insertBefore(v.video, $('ich'));
+  }
+  verb[p] = v;
+  strom.getTracks().forEach(t => v.pc.addTrack(t, strom));
+  v.pc.ontrack = e => { if (v.video.srcObject !== e.streams[0]) v.video.srcObject = e.streams[0]; };
+  v.pc.onconnectionstatechange = () => {
+    if (verb[p] !== v) return;
+    const s = v.pc.connectionState;
+    if (s === 'connected') { v.weg = 0; bitrateBegrenzen(); }
+    if (s === 'disconnected') v.weg = Date.now();
+    anzeigen();
   };
-  pc.ondatachannel = e => kanalNutzen(e.channel);
+  v.pc.ondatachannel = e => kanalNutzen(p, e.channel);
+  return v;
 }
-function bitrateBegrenzen() {  // Anruf schont das Handy; die Aufnahme bleibt in voller Qualitaet
-  pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video') {
-    const p = s.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-    p.encodings[0].maxBitrate = 1200000; p.encodings[0].scaleResolutionDownBy = 2; s.setParameters(p).catch(() => {}); } });
+function bitrateBegrenzen() {  // Anruf schont das Handy; die Aufnahme bleibt in voller Qualitaet (5 Mbit/s)
+  const max = verbunden().length > 1 ? 800000 : 1200000;
+  Object.values(verb).forEach(v => v.pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video') {
+    const pa = s.getParameters(); pa.encodings = pa.encodings && pa.encodings.length ? pa.encodings : [{}];
+    pa.encodings[0].maxBitrate = max; pa.encodings[0].scaleResolutionDownBy = 2; s.setParameters(pa).catch(() => {}); } }));
 }
-const kandidatenFertig = () => new Promise(ok => {
+const kandidatenFertig = pc => new Promise(ok => {
   if (pc.iceGatheringState === 'complete') return ok();
   const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); ok(); } };
   pc.addEventListener('icegatheringstatechange', f); setTimeout(ok, 4000);
 });
-async function gastVerbinden() {
-  pcNeu();
-  kanalNutzen(pc.createDataChannel('steuer'));
-  await pc.setLocalDescription(await pc.createOffer());
-  await kandidatenFertig();
-  angebotId = Math.random().toString(36).slice(2, 10);
-  await senden({typ: 'signal', was: 'angebot', wert: {id: angebotId, sdp: pc.localDescription.sdp}});
-  status('Warte auf Mira …');
-  clearInterval(pollTimer);
-  pollTimer = setInterval(async () => {
-    try { const a = await holen('antwort');
-      if (a && a.id === angebotId && pc.signalingState === 'have-local-offer') {
-        clearInterval(pollTimer); await pc.setRemoteDescription({type: 'answer', sdp: a.sdp}); status('Verbinde …'); }
-    } catch (e) {}
-  }, 2000);
+async function anbieten(p) {  // die Person mit dem hoeheren Platz ruft die mit dem niedrigeren an
+  const v = verbindungNeu(p);
+  kanalNutzen(p, v.pc.createDataChannel('steuer'));
+  await v.pc.setLocalDescription(await v.pc.createOffer());
+  await kandidatenFertig(v.pc);
+  v.id = Math.random().toString(36).slice(2, 10); v.seit = Date.now();
+  await senden({typ: 'signal', was: 'angebot', an: p, wert: {id: v.id, sdp: v.pc.localDescription.sdp}}, 2);
 }
-let letztesAngebot = '';
-function miraWarten() {
-  status('Warte auf deinen Gast …');
-  clearInterval(pollTimer);
-  pollTimer = setInterval(async () => {
-    try { const a = await holen('angebot');
-      if (a && a.id !== letztesAngebot) {
-        letztesAngebot = a.id; pcNeu();
-        await pc.setRemoteDescription({type: 'offer', sdp: a.sdp});
-        await pc.setLocalDescription(await pc.createAnswer());
-        await kandidatenFertig();
-        await senden({typ: 'signal', was: 'antwort', wert: {id: a.id, sdp: pc.localDescription.sdp}});
-        status('Gast gefunden – verbinde …');
-      }
-    } catch (e) {}
-  }, 2000);  // laeuft weiter: wenn der Gast neu verbindet, kommt ein neues Angebot
+async function annehmen(p, a) {
+  const v = verbindungNeu(p); v.id = a.id; v.vonAngebot = a.id;
+  await v.pc.setRemoteDescription({type: 'offer', sdp: a.sdp});
+  await v.pc.setLocalDescription(await v.pc.createAnswer());
+  await kandidatenFertig(v.pc);
+  await senden({typ: 'signal', was: 'antwort', an: p, wert: {id: a.id, sdp: v.pc.localDescription.sdp}}, 2);
 }
-function kanalNutzen(c) {
-  kanal = c;
-  c.onopen = () => { if (rolle === 'gast') uhrAbgleichen(); else $('g-start').hidden = !!rec; };
-  c.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } nachricht(m); };
+const schlecht = v => { const s = v.pc.connectionState;
+  return s === 'failed' || s === 'closed' || (s === 'disconnected' && Date.now() - v.weg > 12000) ||
+    ((s === 'new' || s === 'connecting') && Date.now() - v.seit > 30000); };
+async function lage() {  // alle 2 Sek.: wer ist da, neue Verbindungsdaten?
+  if (lageLaeuft || !studioAn) return;
+  lageLaeuft = true;
+  try {
+    const j = await senden({typ: 'lage'}, 0);
+    for (const p of Object.keys(j.angebote || {})) {
+      const a = j.angebote[p];
+      if (rang(p) > rang(ich) && j.da[p] && a && (!verb[p] || verb[p].vonAngebot !== a.id)) await annehmen(p, a);
+    }
+    for (const p of Object.keys(j.antworten || {})) {
+      const b = j.antworten[p], v = verb[p];
+      if (b && v && v.id === b.id && v.pc.signalingState === 'have-local-offer') await v.pc.setRemoteDescription({type: 'answer', sdp: b.sdp});
+    }
+    for (const p of Object.keys(j.da || {})) {
+      if (p !== ich && rang(p) < rang(ich) && (!verb[p] || schlecht(verb[p]))) await anbieten(p);
+    }
+  } catch (e) {} finally { lageLaeuft = false; anzeigen(); }
 }
-// Uhren beider Handys abgleichen -> die Zentrale legt die Videos spaeter genau uebereinander
+function kanalNutzen(p, c) {
+  const v = verb[p]; if (v) v.kanal = c;
+  c.onopen = () => {
+    if (rolle === 'gast' && p === 'mira') uhrAbgleichen();
+    if (rolle === 'mira' && rec) c.send(JSON.stringify({t: 'start', lauf}));  // spaet dazugekommen -> nimmt mit auf
+  };
+  c.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } nachricht(p, m, c); };
+}
+const anMira = m => { const v = verb.mira; if (v && v.kanal && v.kanal.readyState === 'open') v.kanal.send(JSON.stringify(m)); };
+const anAlle = m => Object.values(verb).forEach(v => { if (v.kanal && v.kanal.readyState === 'open') v.kanal.send(JSON.stringify(m)); });
+// Uhren mit Miras Handy abgleichen -> die Zentrale legt die Videos spaeter genau uebereinander
 const pings = [];
-function uhrAbgleichen() { pings.length = 0; for (let i = 0; i < 8; i++) setTimeout(() =>
-  kanal.readyState === 'open' && kanal.send(JSON.stringify({t: 'ping', a: Date.now()})), i * 250); }
-function nachricht(m) {
-  if (m.t === 'ping') kanal.send(JSON.stringify({t: 'pong', a: m.a, b: Date.now()}));
-  else if (m.t === 'pong') { const c = Date.now(); pings.push({rtt: c - m.a, off: m.b - (m.a + c) / 2});
+function uhrAbgleichen() { pings.length = 0; for (let i = 0; i < 8; i++) setTimeout(() => anMira({t: 'ping', a: Date.now()}), i * 250); }
+const gastUpload = {};
+function nachricht(p, m, c) {
+  if (m.t === 'ping') c.send(JSON.stringify({t: 'pong', a: m.a, b: Date.now()}));
+  else if (m.t === 'pong' && p === 'mira') { const z = Date.now(); pings.push({rtt: z - m.a, off: m.b - (m.a + z) / 2});
     const best = pings.slice().sort((x, y) => x.rtt - y.rtt)[0]; versatz = best.off; }
-  else if (m.t === 'start' && rolle === 'gast') starten(m.lauf);  // nur der Host steuert die Aufnahme
-  else if (m.t === 'stop' && rolle === 'gast') beenden();
-  else if (m.t === 'upload' && rolle === 'mira' && !rec) { status('Gast lädt hoch: ' + m.p + ' %');
-    $('f-gast').textContent = m.p >= 100 ? 'Gast: fertig hochgeladen ✅' : 'Gast lädt noch hoch: ' + m.p + ' %'; }
+  else if (m.t === 'start' && p === 'mira' && rolle === 'gast') starten(m.lauf);  // nur Mira steuert die Aufnahme
+  else if (m.t === 'stop' && p === 'mira' && rolle === 'gast') beenden();
+  else if (m.t === 'upload' && rolle === 'mira') { gastUpload[p] = m.p;
+    $('f-gast').textContent = Object.keys(gastUpload).sort().map(g => nameVon(g) + ': ' +
+      (gastUpload[g] >= 100 ? 'fertig ✅' : gastUpload[g] + ' %')).join(' · '); }
 }
 
 // ---------- Aufnahme ----------
@@ -402,18 +433,19 @@ function format() {
     if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
   return '';
 }
+let zaehltGerade = false;
 async function starten(l) {
-  if (rec) return;
-  lauf = l; nr = 0;
+  if (rec || zaehltGerade) return;
+  zaehltGerade = true; lauf = l; nr = 0;
   const z = $('zaehler'); z.classList.add('an');
   for (const n of [3, 2, 1]) { z.textContent = n; await new Promise(r => setTimeout(r, 1000)); }
-  z.classList.remove('an');
+  z.classList.remove('an'); zaehltGerade = false;
   const typ = format();
   rec = new MediaRecorder(strom, Object.assign({videoBitsPerSecond: VIDEO_BPS, audioBitsPerSecond: 128000}, typ ? {mimeType: typ} : {}));
   rec.onstart = () => { startMs = Date.now(); };
   rec.ondataavailable = async e => {
     if (!e.data || !e.data.size) return;
-    const eintrag = {raum, k: schluessel, lauf, nr: nr++, blob: e.data};
+    const eintrag = {raum, k: schluessel, wer: ich, lauf, nr: nr++, blob: e.data};
     const key = lauf + '_' + String(eintrag.nr).padStart(5, '0');
     try { await ablegen(key, eintrag); } catch (x) {}
     einreihen(key, eintrag);
@@ -422,8 +454,9 @@ async function starten(l) {
     const s = strom.getVideoTracks()[0].getSettings();
     fertigInfo = {lauf, teile: nr, mime: rec.mimeType || typ, start_ms: Math.round(startMs + (rolle === 'gast' ? versatz : 0)),
       ende_ms: Math.round(Date.now() + (rolle === 'gast' ? versatz : 0)), uhr_genau_ms: pings.length ?
-      Math.min(...pings.map(p => p.rtt)) / 2 : null, breite: s.width, hoehe: s.height, quer: quer(), geraet: navigator.userAgent};
-    fertigInfo._raum = raum; fertigInfo._k = schluessel;
+      Math.min(...pings.map(p => p.rtt)) / 2 : null, breite: s.width, hoehe: s.height, quer: quer(), geraet: navigator.userAgent,
+      wer: ich, personen: verbunden().length + 1, version: 4};
+    fertigInfo._raum = raum; fertigInfo._k = schluessel; fertigInfo._wer = ich;
     offeneSchreiben(offeneLesen().concat([fertigInfo]));
     rec = null; $('rec').classList.remove('an');
     zeige('s-ende'); $('studio').classList.remove('an'); fortschritt();
@@ -438,20 +471,28 @@ function beenden() {
 
 // ---------- Ablauf ----------
 async function insStudio() {
+  if (rolle === 'gast' && !ich) {  // fester Platz im Gespraech: gast1, gast2 oder gast3
+    try {
+      if (!speicher.kid) { speicher.kid = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); speichern(); }
+      ich = (await senden({typ: 'platz', kid: speicher.kid}, 3)).wer;
+    } catch (e) { msg('v-msg', 'Hat nicht geklappt: ' + e.message, true); return; }
+  }
   clearInterval(pegelTimer);
   $('ich').srcObject = strom; $('studio').classList.add('an'); studioAn = true;
   drehHinweis(); wachHalten();
-  if (rolle === 'gast') await gastVerbinden(); else miraWarten();
+  if (rolle === 'mira') $('g-start').hidden = false;
+  anzeigen(); clearInterval(pollTimer); pollTimer = setInterval(lage, 2000); lage();
 }
 $('g-start').onclick = () => {
-  if (!quer()) { status('Bitte erst das Handy quer drehen.'); return; }
+  if (!quer()) { meldung('Bitte erst das Handy quer drehen.'); return; }
   const l = Date.now().toString(36);
-  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'start', lauf: l}));
-  else if (!window.confirmOhneGast) { window.confirmOhneGast = true; status('Gast ist noch nicht verbunden – nochmal tippen, um trotzdem zu starten.'); return; }
+  if (!verbunden().length && !window.confirmOhneGast) { window.confirmOhneGast = true;
+    meldung('Noch kein Gast verbunden – nochmal tippen, um trotzdem zu starten.'); return; }
+  lauf = l; anAlle({t: 'start', lauf: l});
   starten(l);
 };
 $('g-stop').onclick = () => {
-  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'stop'}));
+  anAlle({t: 'stop'});
   beenden(); $('g-stop').hidden = true;
 };
 let verlassenTipp = 0;
@@ -459,10 +500,10 @@ $('g-auflegen').onclick = () => {
   if (rec && rolle === 'mira') { $('g-stop').onclick(); return; }
   if (rec && rolle === 'gast') {  // Gast: Aufnahme beendet nur der Host – Verlassen nur mit zweitem Tipp
     if (Date.now() - verlassenTipp > 5000) { verlassenTipp = Date.now();
-      status('Die Aufnahme beendet Mira. Nur im Notfall: innerhalb von 5 Sek. nochmal „Auflegen“ tippen.'); return; }
+      meldung('Die Aufnahme beendet Mira. Nur im Notfall: innerhalb von 5 Sek. nochmal „Auflegen“ tippen.'); return; }
     beenden(); return;
   }
-  try { pc && pc.close(); } catch (e) {}
+  Object.values(verb).forEach(v => { try { v.pc.close(); } catch (e) {} });
   clearInterval(pollTimer); $('studio').classList.remove('an'); studioAn = false;
   zeige(rolle === 'mira' ? 's-mira' : 's-ende');
   if (rolle === 'gast' && !gesamt) { $('f-titel').textContent = 'Aufgelegt'; $('f-text').textContent = 'Es wurde nichts aufgenommen.'; }

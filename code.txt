@@ -1,4 +1,4 @@
-// CHALLENGE ACCEPTED – Fernaufnahme (07.12.2026)
+// CHALLENGE ACCEPTED – Fernaufnahme (07.12.2026, Version 4: bis zu 4 Personen)
 // Laeuft in Miras eigenem Google-Konto (script.google.com). Aufgaben:
 //  1. Verbindungshilfe: die beiden Handys tauschen hierueber ihre Verbindungsdaten aus (kurz, im Zwischenspeicher).
 //  2. Speicher: die Video-Teile beider Handys landen in Google Drive, Ordner "Podcast-Fernaufnahmen\<Raum>".
@@ -7,6 +7,8 @@
 
 const HAUPTORDNER = 'Podcast-Fernaufnahmen';
 const RAUM_GUELTIG_MS = 2 * 24 * 3600 * 1000;
+const PERSONEN = ['mira', 'gast1', 'gast2', 'gast3'];  // max. 4 Personen: Mira + 3 Gaeste (jeder mit jedem verbunden)
+const werOk_ = w => PERSONEN.indexOf(w) >= 0;
 
 // Einmal von Hand ausfuehren (Menue oben: Funktion "einrichten" -> Ausfuehren). Zeigt den Hauptschluessel.
 function einrichten() {
@@ -118,11 +120,7 @@ function doGet(e) {
   const q = e.parameter || {};
   if (q.typ === 'test') return antwort_({ ok: istMira_(q.k) });
   if (['liste', 'datei', 'erledigt'].indexOf(q.typ) >= 0) return zentrale_(q);
-  const recht = recht_(q.k, q.raum);
-  if (!recht) return antwort_({ ok: false, fehler: 'schluessel' });
-  if (['angebot', 'antwort'].indexOf(q.was) < 0) return antwort_({ ok: false, fehler: 'ungueltig' });
-  const v = CacheService.getScriptCache().get('s_' + q.raum + '_' + q.was);
-  return antwort_({ ok: true, wert: v ? JSON.parse(v) : null });
+  return antwort_({ ok: false, fehler: 'typ' });
 }
 
 function pwHash_(pw) {
@@ -179,16 +177,57 @@ function doPost(e) {
   const recht = recht_(d.k, d.raum);
   if (!recht) return antwort_({ ok: false, fehler: 'schluessel' });
 
-  if (d.typ === 'signal') {
-    if (['angebot', 'antwort'].indexOf(d.was) < 0) return antwort_({ ok: false, fehler: 'ungueltig' });
-    if ((d.was === 'antwort') !== (recht === 'mira')) return antwort_({ ok: false, fehler: 'rolle' });
+  // Wer bin ich? Mira = 'mira'; Gaeste = 'gast1'..'gast3' (ein Gast kann nie als Mira auftreten)
+  let wer = recht;
+  if (recht === 'gast') wer = /^gast[1-3]$/.test(d.wer || '') ? d.wer : 'gast1';
+
+  if (d.typ === 'platz') {  // Gast bekommt einen festen Platz (gast1..gast3); gleiches Handy -> gleicher Platz
+    if (recht === 'mira') return antwort_({ ok: true, wer: 'mira' });
+    if (!/^[a-z0-9]{6,24}$/.test(d.kid || '')) return antwort_({ ok: false, fehler: 'kid' });
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const c = CacheService.getScriptCache();
+      const pl = JSON.parse(c.get('pl_' + d.raum) || '{}');
+      if (!pl[d.kid]) {
+        const belegt = Object.keys(pl).map(x => pl[x]);
+        const frei = ['gast1', 'gast2', 'gast3'].filter(x => belegt.indexOf(x) < 0)[0];
+        if (!frei) return antwort_({ ok: false, fehler: 'voll' });
+        pl[d.kid] = frei;
+        c.put('pl_' + d.raum, JSON.stringify(pl), 21600);
+      }
+      return antwort_({ ok: true, wer: pl[d.kid] });
+    } finally { lock.releaseLock(); }
+  }
+
+  if (d.typ === 'signal') {  // Verbindungsdaten von <wer> an <an> (jedes Paar einzeln)
+    if (['angebot', 'antwort'].indexOf(d.was) < 0 || !werOk_(d.an) || d.an === wer) return antwort_({ ok: false, fehler: 'ungueltig' });
     const s = JSON.stringify(d.wert || null);
     if (s.length > 90000) return antwort_({ ok: false, fehler: 'zu gross' });
-    CacheService.getScriptCache().put('s_' + d.raum + '_' + d.was, s, 21600);
+    CacheService.getScriptCache().put('s_' + d.raum + '_' + d.was + '_' + wer + '_' + d.an, s, 21600);
     return antwort_({ ok: true });
   }
 
-  const wer = recht;  // ein Gast kann nie als Mira hochladen
+  if (d.typ === 'lage') {  // alle 2 Sek.: "ich bin da" + wer ist da + Signale an mich
+    const c = CacheService.getScriptCache();
+    c.put('da_' + d.raum + '_' + wer, String(Date.now()), 600);
+    const keys = [];
+    PERSONEN.forEach(p => {
+      keys.push('da_' + d.raum + '_' + p);
+      if (p !== wer) { keys.push('s_' + d.raum + '_angebot_' + p + '_' + wer); keys.push('s_' + d.raum + '_antwort_' + p + '_' + wer); }
+    });
+    const v = c.getAll(keys), da = {}, angebote = {}, antworten = {};
+    PERSONEN.forEach(p => {
+      const t = v['da_' + d.raum + '_' + p];
+      if (t && Date.now() - parseInt(t, 10) < 15000) da[p] = parseInt(t, 10);
+      const a = v['s_' + d.raum + '_angebot_' + p + '_' + wer], b = v['s_' + d.raum + '_antwort_' + p + '_' + wer];
+      if (a) angebote[p] = JSON.parse(a);
+      if (b) antworten[p] = JSON.parse(b);
+    });
+    return antwort_({ ok: true, ich: wer, da: da, angebote: angebote, antworten: antworten, jetzt: Date.now() });
+  }
+
+  if (recht === 'gast' && !d.wer) wer = 'gast';  // alte App-Version (2 Personen)
   if (!/^[a-z0-9]{4,16}$/.test(d.lauf || '')) return antwort_({ ok: false, fehler: 'lauf' });
   const ordner = raumordner_(d.raum);
 
