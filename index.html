@@ -133,7 +133,9 @@ label{display:block;margin-top:14px;font-weight:600}
 <section class="seite" id="s-ende">
   <div class="logo"><img src="motiv.jpg" alt=""><div class="t">Challenge<span>Accepted</span><small>Studio · Hinschauen. Hinterfragen. Handeln.</small></div></div>
   <h1 id="f-titel">Wird hochgeladen …</h1>
+  <p id="f-prozent" style="font:700 italic 56px/1 'Poppins CA',system-ui,sans-serif;color:var(--akz);margin:16px 0 8px">0 %</p>
   <div class="pegel" style="height:16px"><i id="f-balken"></i></div>
+  <p id="f-gast" class="klein"></p>
   <p id="f-text">Bitte diese Seite offen lassen und das Handy nicht sperren.</p>
   <div id="f-msg"></div>
 </section>
@@ -262,6 +264,7 @@ const offeneSchreiben = l => { try { localStorage.setItem('ca_offen', JSON.strin
 function fortschritt() {
   const p = gesamt ? Math.round(100 * hochgeladen / gesamt) : 100;
   $('f-balken').style.width = p + '%';
+  $('f-prozent').textContent = (p >= 100 && !fertigInfo && !offeneLesen().length && !warteschlange.length && !laeuft && gesamt ? '✅ 100' : p) + ' %';
   if (!fertigInfo && !warteschlange.length && !laeuft && offeneLesen().length) fertigInfo = offeneLesen()[0];
   if (fertigInfo && !warteschlange.length && !laeuft) abschliessen();
   if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'upload', p}));
@@ -279,7 +282,7 @@ async function abschliessen() {
     $('f-titel').textContent = 'Fertig hochgeladen ✅';
     $('f-text').textContent = rolle === 'gast' ? 'Danke! Du kannst die Seite jetzt schließen.' :
       'Alles da. Die Podcast-Zentrale holt die Aufnahme automatisch.';
-    $('f-balken').style.width = '100%';
+    $('f-balken').style.width = '100%'; $('f-prozent').textContent = '✅ 100 %';
   } catch (e) { fertigInfo = info; msg('f-msg', 'Hochladen hängt – bitte Internet prüfen. Es geht automatisch weiter.', true);
     setTimeout(fortschritt, 15000); }
 }
@@ -386,7 +389,8 @@ function nachricht(m) {
     const best = pings.slice().sort((x, y) => x.rtt - y.rtt)[0]; versatz = best.off; }
   else if (m.t === 'start' && rolle === 'gast') starten(m.lauf);  // nur der Host steuert die Aufnahme
   else if (m.t === 'stop' && rolle === 'gast') beenden();
-  else if (m.t === 'upload' && rolle === 'mira' && !rec) status('Gast lädt hoch: ' + m.p + ' %');
+  else if (m.t === 'upload' && rolle === 'mira' && !rec) { status('Gast lädt hoch: ' + m.p + ' %');
+    $('f-gast').textContent = m.p >= 100 ? 'Gast: fertig hochgeladen ✅' : 'Gast lädt noch hoch: ' + m.p + ' %'; }
 }
 
 // ---------- Aufnahme ----------
