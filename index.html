@@ -79,6 +79,26 @@ label{display:block;margin-top:14px;font-weight:600}
   </div>
   <div id="m-msg"></div>
   <p class="klein" id="m-offen"></p>
+  <div class="karte">
+    <p><b>Fester Gast-Link mit Passwort</b><br><span class="klein">Immer gleich – geht ins zuletzt angelegte Gespräch. Vor jedem Gespräch einmal „Gespräch anlegen“ tippen.</span></p>
+    <div class="link" id="m-fest"></div>
+    <button class="zweit" id="m-fest-teilen">Festen Link per WhatsApp senden</button>
+    <label for="m-pw">Gast-Passwort festlegen (mind. 6 Zeichen)</label>
+    <input id="m-pw" type="password" autocomplete="new-password">
+    <button class="zweit" id="m-pw-ok">Passwort speichern</button>
+    <div id="m-pw-msg"></div>
+  </div>
+</section>
+
+<!-- Gast: Passwort (fester Link) -->
+<section class="seite" id="s-pw">
+  <p class="marke">CHALLENGE ACCEPTED · Studio</p>
+  <h1>Willkommen!</h1>
+  <p>Bitte gib das Passwort ein, das du von Mira bekommen hast.</p>
+  <label for="pw-ein">Passwort</label>
+  <input id="pw-ein" type="password" autocomplete="off">
+  <button id="pw-ok">Weiter</button>
+  <div id="pw-msg"></div>
 </section>
 
 <!-- Vorbereitung (beide) -->
@@ -125,6 +145,8 @@ label{display:block;margin-top:14px;font-weight:600}
 <script>
 {
 const $ = id => document.getElementById(id);
+const SKRIPT = 'https://script.google.com/macros/s/AKfycbxeOHTcxYx2NCiD2QQhk0rbq2yPcy2A8dTL87O_d8fmYbTXjUjffhLVylKoxxE81RgM/exec';
+const FEST = location.origin + location.pathname + '#gast';
 const STUN = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}];
 const TEIL_MS = 10000;           // alle 10 Sek. ein Stueck hochladen
 const VIDEO_BPS = 5000000;       // 5 Mbit/s: gute Full-HD-Qualitaet, ca. 2,3 GB pro Stunde
@@ -137,7 +159,10 @@ const teile = location.hash.slice(1).split('/');
 let rolle = 'mira', raum = '', schluessel = '', url = '';
 const b64d = s => { try { return atob(s.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return ''; } };
 const b64e = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-if (teile[0] === 'gast' && teile.length >= 4) {
+let mitPasswort = false;
+if (teile[0] === 'gast' && teile.length === 1) {
+  rolle = 'gast'; mitPasswort = true; url = SKRIPT;
+} else if (teile[0] === 'gast' && teile.length >= 4) {
   rolle = 'gast'; raum = teile[1]; schluessel = teile[2]; url = b64d(teile[3]);
 } else if (teile[0] === 'einrichten' && teile.length >= 3) {
   speicher.url = b64d(teile[1]); speicher.k = teile[2]; speichern();
@@ -437,6 +462,32 @@ const einladung = () => 'Hallo! Hier ist der Link für unsere Podcast-Aufnahme �
 $('m-teilen').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(einladung()); };
 $('m-kopie').onclick = async () => { try { await navigator.clipboard.writeText(speicher.link); msg('m-msg', 'Link kopiert ✅'); }
   catch (e) { msg('m-msg', 'Bitte den Link oben gedrückt halten und kopieren.'); } };
+$('pw-ok').onclick = async () => {
+  const pw = $('pw-ein').value;
+  if (!pw) return;
+  $('pw-ok').disabled = true; msg('pw-msg', 'Prüfe …');
+  try {
+    const j = await (await fetch(SKRIPT, {method: 'POST', body: JSON.stringify({typ: 'eintritt', pw})})).json();
+    if (!j.ok) throw new Error(j.fehler === 'passwort' ? 'Passwort stimmt nicht.' : j.fehler === 'gesperrt' ?
+      'Zu viele Versuche – bitte in einer Stunde nochmal.' : j.fehler === 'kein gespraech' ?
+      'Mira hat das Gespräch noch nicht gestartet. Bitte gleich nochmal versuchen.' : j.fehler);
+    raum = j.raum; schluessel = j.gast; msg('pw-msg', '');
+    $('v-titel').textContent = 'Willkommen bei Challenge Accepted!'; zeige('s-vorber');
+  } catch (e) { msg('pw-msg', e.message, true); }
+  $('pw-ok').disabled = false;
+};
+$('pw-ein').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw-ok').onclick(); });
+$('m-pw-ok').onclick = async () => {
+  const pw = $('m-pw').value;
+  if (pw.length < 6) return msg('m-pw-msg', 'Bitte mindestens 6 Zeichen.', true);
+  try { await (async () => { const r = await fetch(url, {method: 'POST', body: JSON.stringify({typ: 'gastpasswort', k: schluessel, pw})});
+      const j = await r.json(); if (!j.ok) throw new Error(j.fehler); })();
+    $('m-pw').value = ''; msg('m-pw-msg', 'Gast-Passwort gespeichert ✅');
+  } catch (e) { msg('m-pw-msg', 'Hat nicht geklappt: ' + e.message, true); }
+};
+$('m-fest-teilen').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(
+  'Hallo! Hier ist der Link für unsere Podcast-Aufnahme „Challenge Accepted“. Bitte am Handy öffnen ' +
+  '(Kopfhörer bereitlegen, Handy quer hinstellen). Das Passwort bekommst du von mir: ' + FEST); };
 $('m-los').onclick = () => { raum = speicher.raum; $('v-titel').textContent = 'Kamera-Check'; zeige('s-vorber'); };
 
 async function start() {
@@ -445,6 +496,8 @@ async function start() {
     return;
   }
   await dbOeffnen(); altesNachholen();
+  $('m-fest').textContent = FEST;
+  if (mitPasswort) { zeige('s-pw'); return; }
   if (rolle === 'gast') {
     if (!url || !raum) { document.body.innerHTML = '<div class="seite an"><h1>Link unvollständig</h1><p>Bitte den ganzen Link öffnen.</p></div>'; return; }
     $('v-titel').textContent = 'Willkommen bei Challenge Accepted!'; zeige('s-vorber');

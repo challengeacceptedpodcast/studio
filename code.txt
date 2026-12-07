@@ -1,0 +1,215 @@
+// CHALLENGE ACCEPTED – Fernaufnahme (07.12.2026)
+// Laeuft in Miras eigenem Google-Konto (script.google.com). Aufgaben:
+//  1. Verbindungshilfe: die beiden Handys tauschen hierueber ihre Verbindungsdaten aus (kurz, im Zwischenspeicher).
+//  2. Speicher: die Video-Teile beider Handys landen in Google Drive, Ordner "Podcast-Fernaufnahmen\<Raum>".
+// Sicherheit: Mira hat einen geheimen Hauptschluessel. Gaeste bekommen nur einen Raum-Schluessel, der 2 Tage gilt
+// und nur fuer diesen einen Raum Hochladen erlaubt (kein Lesen, kein Zugriff auf andere Dateien).
+
+const HAUPTORDNER = 'Podcast-Fernaufnahmen';
+const RAUM_GUELTIG_MS = 2 * 24 * 3600 * 1000;
+
+// Einmal von Hand ausfuehren (Menue oben: Funktion "einrichten" -> Ausfuehren). Zeigt den Hauptschluessel.
+function einrichten() {
+  const p = PropertiesService.getScriptProperties();
+  let k = p.getProperty('SCHLUESSEL');
+  if (!k) {
+    k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    p.setProperty('SCHLUESSEL', k);
+  }
+  hauptordner_();
+  Logger.log('Dein Schlüssel (geheim halten!): ' + k);
+}
+
+function antwort_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function gleich_(a, b) {  // Vergleich ohne Zeit-Hinweise
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+function istMira_(k) {
+  const s = PropertiesService.getScriptProperties().getProperty('SCHLUESSEL');
+  return !!s && gleich_(k, s);
+}
+
+function raumOk_(r) { return /^[A-Za-z0-9]{8,32}$/.test(r || ''); }
+
+// Rechte: 'mira' (Hauptschluessel), 'gast' (gueltiger Raum-Schluessel) oder null
+function recht_(k, raum) {
+  if (istMira_(k)) return 'mira';
+  if (!raumOk_(raum) || typeof k !== 'string') return null;
+  const v = PropertiesService.getScriptProperties().getProperty('raum_' + raum);
+  if (!v) return null;
+  const d = JSON.parse(v);
+  return (gleich_(k, d.t) && Date.now() < d.bis) ? 'gast' : null;
+}
+
+function hauptordner_() {
+  const c = CacheService.getScriptCache();
+  const id = c.get('haupt');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const it = DriveApp.getRootFolder().getFoldersByName(HAUPTORDNER);
+  const f = it.hasNext() ? it.next() : DriveApp.getRootFolder().createFolder(HAUPTORDNER);
+  c.put('haupt', f.getId(), 21600);
+  return f;
+}
+
+function raumordner_(raum) {
+  const c = CacheService.getScriptCache();
+  const id = c.get('r_' + raum);
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);  // zwei Teile gleichzeitig -> trotzdem nur EIN Ordner
+  try {
+    const h = hauptordner_();
+    const it = h.getFoldersByName(raum);
+    const f = it.hasNext() ? it.next() : h.createFolder(raum);
+    c.put('r_' + raum, f.getId(), 21600);
+    return f;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function imHauptordner_(ordner) {
+  const h = hauptordner_().getId();
+  const p = ordner.getParents();
+  return p.hasNext() && p.next().getId() === h;
+}
+
+// Nur fuer Miras Podcast-Zentrale (Hauptschluessel): Aufnahmen abholen und danach in den Drive-Papierkorb legen
+function zentrale_(q) {
+  if (!istMira_(q.k)) return antwort_({ ok: false, fehler: 'schluessel' });
+  if (q.typ === 'liste') {
+    const raeume = [];
+    const it = hauptordner_().getFolders();
+    while (it.hasNext()) {
+      const f = it.next();
+      const dateien = [];
+      const fi = f.getFiles();
+      while (fi.hasNext()) {
+        const x = fi.next();
+        dateien.push({ n: x.getName(), id: x.getId(), g: x.getSize() });
+      }
+      raeume.push({ raum: f.getName(), id: f.getId(), dateien: dateien });
+    }
+    return antwort_({ ok: true, raeume: raeume });
+  }
+  if (q.typ === 'datei') {
+    const x = DriveApp.getFileById(q.id);
+    const p = x.getParents();
+    if (!p.hasNext() || !imHauptordner_(p.next())) return antwort_({ ok: false, fehler: 'ort' });
+    return antwort_({ ok: true, daten: Utilities.base64Encode(x.getBlob().getBytes()) });
+  }
+  if (q.typ === 'erledigt') {
+    const f = DriveApp.getFolderById(q.id);
+    if (!imHauptordner_(f)) return antwort_({ ok: false, fehler: 'ort' });
+    f.setTrashed(true);  // Drive-Papierkorb (30 Tage wiederherstellbar)
+    return antwort_({ ok: true });
+  }
+  return antwort_({ ok: false, fehler: 'typ' });
+}
+
+function doGet(e) {
+  const q = e.parameter || {};
+  if (q.typ === 'test') return antwort_({ ok: istMira_(q.k) });
+  if (['liste', 'datei', 'erledigt'].indexOf(q.typ) >= 0) return zentrale_(q);
+  const recht = recht_(q.k, q.raum);
+  if (!recht) return antwort_({ ok: false, fehler: 'schluessel' });
+  if (['angebot', 'antwort'].indexOf(q.was) < 0) return antwort_({ ok: false, fehler: 'ungueltig' });
+  const v = CacheService.getScriptCache().get('s_' + q.raum + '_' + q.was);
+  return antwort_({ ok: true, wert: v ? JSON.parse(v) : null });
+}
+
+function pwHash_(pw) {
+  const p = PropertiesService.getScriptProperties();
+  let salz = p.getProperty('SALZ');
+  if (!salz) { salz = Utilities.getUuid(); p.setProperty('SALZ', salz); }
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salz + '|' + pw, Utilities.Charset.UTF_8));
+}
+
+function doPost(e) {
+  let d;
+  try { d = JSON.parse(e.postData.contents); } catch (x) { return antwort_({ ok: false, fehler: 'daten' }); }
+
+  if (d.typ === 'gastpasswort') {  // Mira legt das feste Gast-Passwort fest (nur als Pruefwert gespeichert)
+    if (!istMira_(d.k)) return antwort_({ ok: false, fehler: 'schluessel' });
+    if (typeof d.pw !== 'string' || d.pw.length < 6) return antwort_({ ok: false, fehler: 'mindestens 6 Zeichen' });
+    PropertiesService.getScriptProperties().setProperty('GAST_PW', pwHash_(d.pw));
+    return antwort_({ ok: true });
+  }
+
+  if (d.typ === 'eintritt') {  // Gast mit Passwort -> aktuelles Gespraech + Raum-Schluessel
+    const c = CacheService.getScriptCache();
+    const fehlversuche = parseInt(c.get('fehlversuche') || '0', 10);
+    if (fehlversuche >= 10) return antwort_({ ok: false, fehler: 'gesperrt' });  // Schutz gegen Raten (1 Std.)
+    const p = PropertiesService.getScriptProperties();
+    const soll = p.getProperty('GAST_PW');
+    if (!soll || typeof d.pw !== 'string' || !gleich_(pwHash_(d.pw), soll)) {
+      c.put('fehlversuche', String(fehlversuche + 1), 3600);
+      return antwort_({ ok: false, fehler: 'passwort' });
+    }
+    const raum = p.getProperty('AKTUELL');
+    const v = raum && p.getProperty('raum_' + raum);
+    if (!v || JSON.parse(v).bis < Date.now()) return antwort_({ ok: false, fehler: 'kein gespraech' });
+    return antwort_({ ok: true, raum: raum, gast: JSON.parse(v).t });
+  }
+
+  if (!raumOk_(d.raum)) return antwort_({ ok: false, fehler: 'raum' });
+
+  if (d.typ === 'raum') {  // Mira legt einen neuen Raum an -> Raum-Schluessel fuer den Gast
+    if (!istMira_(d.k)) return antwort_({ ok: false, fehler: 'schluessel' });
+    const p = PropertiesService.getScriptProperties();
+    const alle = p.getProperties();
+    for (const n in alle) {  // abgelaufene Raeume aufraeumen
+      if (n.indexOf('raum_') === 0) {
+        try { if (JSON.parse(alle[n]).bis < Date.now()) p.deleteProperty(n); } catch (x) { p.deleteProperty(n); }
+      }
+    }
+    const t = Utilities.getUuid().replace(/-/g, '');
+    p.setProperty('raum_' + d.raum, JSON.stringify({ t: t, bis: Date.now() + RAUM_GUELTIG_MS }));
+    p.setProperty('AKTUELL', d.raum);  // fester Gast-Link fuehrt in dieses Gespraech
+    return antwort_({ ok: true, gast: t });
+  }
+
+  const recht = recht_(d.k, d.raum);
+  if (!recht) return antwort_({ ok: false, fehler: 'schluessel' });
+
+  if (d.typ === 'signal') {
+    if (['angebot', 'antwort'].indexOf(d.was) < 0) return antwort_({ ok: false, fehler: 'ungueltig' });
+    if ((d.was === 'antwort') !== (recht === 'mira')) return antwort_({ ok: false, fehler: 'rolle' });
+    const s = JSON.stringify(d.wert || null);
+    if (s.length > 90000) return antwort_({ ok: false, fehler: 'zu gross' });
+    CacheService.getScriptCache().put('s_' + d.raum + '_' + d.was, s, 21600);
+    return antwort_({ ok: true });
+  }
+
+  const wer = recht;  // ein Gast kann nie als Mira hochladen
+  if (!/^[a-z0-9]{4,16}$/.test(d.lauf || '')) return antwort_({ ok: false, fehler: 'lauf' });
+  const ordner = raumordner_(d.raum);
+
+  if (d.typ === 'teil') {
+    const nr = parseInt(d.nr, 10);
+    if (!(nr >= 0 && nr < 100000) || typeof d.daten !== 'string') return antwort_({ ok: false, fehler: 'teil' });
+    const name = wer + '_' + d.lauf + '_' + ('0000' + nr).slice(-5) + '.part';
+    if (!ordner.getFilesByName(name).hasNext()) {
+      ordner.createFile(Utilities.newBlob(Utilities.base64Decode(d.daten), 'application/octet-stream', name));
+    }
+    return antwort_({ ok: true, nr: nr });
+  }
+
+  if (d.typ === 'fertig') {
+    const name = wer + '_' + d.lauf + '_fertig.json';
+    const s = JSON.stringify(d.info || {});
+    if (s.length > 20000) return antwort_({ ok: false, fehler: 'zu gross' });
+    const it = ordner.getFilesByName(name);
+    while (it.hasNext()) it.next().setTrashed(true);
+    ordner.createFile(name, s, 'application/json');
+    return antwort_({ ok: true });
+  }
+  return antwort_({ ok: false, fehler: 'typ' });
+}
