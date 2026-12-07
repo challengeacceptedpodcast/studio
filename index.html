@@ -374,8 +374,8 @@ function nachricht(m) {
   if (m.t === 'ping') kanal.send(JSON.stringify({t: 'pong', a: m.a, b: Date.now()}));
   else if (m.t === 'pong') { const c = Date.now(); pings.push({rtt: c - m.a, off: m.b - (m.a + c) / 2});
     const best = pings.slice().sort((x, y) => x.rtt - y.rtt)[0]; versatz = best.off; }
-  else if (m.t === 'start') starten(m.lauf);
-  else if (m.t === 'stop') beenden();
+  else if (m.t === 'start' && rolle === 'gast') starten(m.lauf);  // nur der Host steuert die Aufnahme
+  else if (m.t === 'stop' && rolle === 'gast') beenden();
   else if (m.t === 'upload' && rolle === 'mira' && !rec) status('Gast lädt hoch: ' + m.p + ' %');
 }
 
@@ -436,8 +436,14 @@ $('g-stop').onclick = () => {
   if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'stop'}));
   beenden(); $('g-stop').hidden = true;
 };
+let verlassenTipp = 0;
 $('g-auflegen').onclick = () => {
-  if (rec) { if (rolle === 'mira') $('g-stop').onclick(); else beenden(); return; }
+  if (rec && rolle === 'mira') { $('g-stop').onclick(); return; }
+  if (rec && rolle === 'gast') {  // Gast: Aufnahme beendet nur der Host – Verlassen nur mit zweitem Tipp
+    if (Date.now() - verlassenTipp > 5000) { verlassenTipp = Date.now();
+      status('Die Aufnahme beendet Mira. Nur im Notfall: innerhalb von 5 Sek. nochmal „Auflegen“ tippen.'); return; }
+    beenden(); return;
+  }
   try { pc && pc.close(); } catch (e) {}
   clearInterval(pollTimer); $('studio').classList.remove('an'); studioAn = false;
   zeige(rolle === 'mira' ? 's-mira' : 's-ende');
