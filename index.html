@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Challenge Accepted – Studio</title>
+<style>
+:root{--bg:#0e1626;--card:#17233a;--ink:#f3f6fb;--mute:#9fb0c8;--akz:#ff7a1a;--gut:#2ecc8a;--rot:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.seite{display:none;max-width:720px;margin:0 auto;padding:20px 16px 40px}
+.seite.an{display:block}
+h1{font-size:28px;line-height:1.1;margin:8px 0 6px}
+p{margin:8px 0}.klein{font-size:14px;color:var(--mute)}
+.marke{font-weight:800;letter-spacing:.02em;color:var(--akz)}
+button,.knopf{display:block;width:100%;min-height:54px;margin:12px 0;border:0;border-radius:14px;font:600 18px/1 inherit;
+  background:var(--akz);color:#fff;cursor:pointer;text-align:center;text-decoration:none;padding:17px 14px}
+button.zweit,.knopf.zweit{background:var(--card);color:var(--ink);border:1px solid #2c3d5c}
+button:disabled{opacity:.45;cursor:default}
+input{width:100%;min-height:50px;font:16px inherit;padding:12px;border-radius:12px;border:1px solid #2c3d5c;background:#0b1220;color:var(--ink)}
+label{display:block;margin-top:14px;font-weight:600}
+.karte{background:var(--card);border-radius:16px;padding:16px;margin:14px 0}
+.link{word-break:break-all;font-size:14px;background:#0b1220;padding:10px;border-radius:10px;color:var(--mute)}
+.hinweis{border-left:4px solid var(--akz);padding:8px 12px;background:#1d2a44;border-radius:8px;margin:10px 0}
+.fehler{border-left-color:var(--rot)}
+/* Gespraech */
+#studio{position:fixed;inset:0;background:#000;display:none}
+#studio.an{display:block}
+#fern{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#ich{position:absolute;right:12px;top:12px;width:28%;max-width:260px;border-radius:10px;border:2px solid #fff3;transform:scaleX(-1);background:#111}
+#leiste{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,#000c)}
+#leiste button{margin:0;width:auto;flex:1;min-height:50px;font-size:16px}
+#status{position:absolute;left:12px;top:12px;font-size:14px;background:#000a;padding:6px 10px;border-radius:10px;max-width:60%}
+#rec{display:none;color:#fff;background:var(--rot);font-weight:700;padding:4px 10px;border-radius:8px;margin-left:6px}
+#rec.an{display:inline-block;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.55}}
+#zaehler{position:absolute;inset:0;display:none;place-items:center;font-size:140px;font-weight:800;color:#fff;background:#0007}
+#zaehler.an{display:grid}
+#drehen{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#0e1626f2;font-size:20px}
+#drehen.an{display:grid}
+.pegel{height:10px;background:#0b1220;border-radius:6px;overflow:hidden;margin-top:8px}
+.pegel i{display:block;height:100%;width:0;background:var(--gut);transition:width .1s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Einrichtung (nur Mira, einmal pro Handy) -->
+<section class="seite" id="s-einrichten">
+  <p class="marke">CHALLENGE ACCEPTED · Studio</p>
+  <h1>Einrichtung</h1>
+  <p>Nur einmal nötig. Trage die Adresse deines Google-Skripts und deinen Schlüssel ein.</p>
+  <label for="e-url">Web-App-Adresse</label>
+  <input id="e-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+  <label for="e-k">Schlüssel</label>
+  <input id="e-k" type="password" autocomplete="off">
+  <button id="e-ok">Prüfen &amp; speichern</button>
+  <div id="e-msg"></div>
+</section>
+
+<!-- Mira: Start -->
+<section class="seite" id="s-mira">
+  <p class="marke">CHALLENGE ACCEPTED · Studio</p>
+  <h1>Neues Ferngespräch</h1>
+  <p>Tippe auf „Gespräch anlegen“. Dann schickst du den Link an deinen Gast.</p>
+  <button id="m-neu">Gespräch anlegen</button>
+  <div id="m-raum" hidden>
+    <div class="karte">
+      <p><b>Link für deinen Gast</b> (gilt 2 Tage):</p>
+      <div class="link" id="m-link"></div>
+      <button id="m-teilen">Link per WhatsApp senden</button>
+      <button class="zweit" id="m-kopie">Link kopieren</button>
+    </div>
+    <button id="m-los">Ich bin bereit – Kamera an</button>
+  </div>
+  <div id="m-msg"></div>
+  <p class="klein" id="m-offen"></p>
+</section>
+
+<!-- Vorbereitung (beide) -->
+<section class="seite" id="s-vorber">
+  <p class="marke">CHALLENGE ACCEPTED · Studio</p>
+  <h1 id="v-titel">Willkommen!</h1>
+  <div class="hinweis">📱 Handy <b>quer</b> halten und hinstellen (z. B. an ein Glas lehnen).</div>
+  <div class="hinweis">🎧 <b>Kopfhörer</b> tragen – sonst hallt es in der Aufnahme.</div>
+  <div class="hinweis">🔋 Handy ans <b>Ladekabel</b>, Bildschirm bleibt an. Andere Apps schließen.</div>
+  <button id="v-kamera">Kamera &amp; Mikrofon erlauben</button>
+  <div id="v-test" hidden>
+    <video id="v-bild" playsinline muted autoplay style="width:100%;border-radius:12px;transform:scaleX(-1);background:#000"></video>
+    <div class="pegel"><i id="v-pegel"></i></div>
+    <p class="klein">Sprich kurz – der grüne Balken zeigt, dass dein Mikrofon geht.</p>
+    <button id="v-rein">Ins Gespräch</button>
+  </div>
+  <div id="v-msg"></div>
+</section>
+
+<!-- Fertig -->
+<section class="seite" id="s-ende">
+  <p class="marke">CHALLENGE ACCEPTED · Studio</p>
+  <h1 id="f-titel">Wird hochgeladen …</h1>
+  <div class="pegel" style="height:16px"><i id="f-balken"></i></div>
+  <p id="f-text">Bitte diese Seite offen lassen und das Handy nicht sperren.</p>
+  <div id="f-msg"></div>
+</section>
+
+<!-- Gespraech -->
+<div id="studio">
+  <video id="fern" playsinline autoplay></video>
+  <video id="ich" playsinline muted autoplay></video>
+  <div id="status">Verbinde …</div>
+  <div id="zaehler"></div>
+  <div id="drehen"><div>🔄<br>Bitte das Handy <b>quer</b> drehen.</div></div>
+  <div id="leiste">
+    <span id="rec">● REC</span>
+    <button id="g-start" hidden>Aufnahme starten</button>
+    <button id="g-stop" hidden style="background:var(--rot)">Aufnahme beenden</button>
+    <button id="g-auflegen" class="zweit">Auflegen</button>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const STUN = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}];
+const TEIL_MS = 10000;           // alle 10 Sek. ein Stueck hochladen
+const VIDEO_BPS = 5000000;       // 5 Mbit/s: gute Full-HD-Qualitaet, ca. 2,3 GB pro Stunde
+let speicher = {};
+try { speicher = JSON.parse(localStorage.getItem('ca_studio') || '{}'); } catch (e) {}
+const speichern = () => { try { localStorage.setItem('ca_studio', JSON.stringify(speicher)); } catch (e) {} };
+
+// Rolle aus dem Link: #gast/<raum>/<token>/<url-base64>  oder  #einrichten/<url-base64>/<schluessel>
+const teile = location.hash.slice(1).split('/');
+let rolle = 'mira', raum = '', schluessel = '', url = '';
+const b64d = s => { try { return atob(s.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return ''; } };
+const b64e = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+if (teile[0] === 'gast' && teile.length >= 4) {
+  rolle = 'gast'; raum = teile[1]; schluessel = teile[2]; url = b64d(teile[3]);
+} else if (teile[0] === 'einrichten' && teile.length >= 3) {
+  speicher.url = b64d(teile[1]); speicher.k = teile[2]; speichern();
+  history.replaceState(null, '', location.pathname);
+}
+if (rolle === 'mira') { url = speicher.url || ''; schluessel = speicher.k || ''; }
+if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) url = '';  // nur Miras Google-Skript
+
+const zeige = id => { document.querySelectorAll('.seite').forEach(s => s.classList.toggle('an', s.id === id)); };
+const msg = (id, text, fehler) => { const d = $(id); d.innerHTML = ''; if (!text) return;
+  const h = document.createElement('div'); h.className = 'hinweis' + (fehler ? ' fehler' : ''); h.textContent = text; d.appendChild(h); };
+
+// ---------- Verbindung zum Google-Skript ----------
+async function senden(daten, versuche = 6) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, {method: 'POST', body: JSON.stringify(Object.assign({k: schluessel, raum}, daten))});
+      const j = await r.json();
+      if (j.ok) return j;
+      if (j.fehler === 'schluessel') throw Object.assign(new Error('Link ungültig oder abgelaufen.'), {endgueltig: true});
+      throw new Error(j.fehler || 'Fehler');
+    } catch (e) {
+      if (e.endgueltig || i >= versuche) throw e;
+      await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** i)));
+    }
+  }
+}
+async function holen(was) {
+  const q = new URLSearchParams({k: schluessel, raum, was});
+  const r = await fetch(url + '?' + q); const j = await r.json();
+  return j.ok ? j.wert : null;
+}
+
+// ---------- Zwischenspeicher fuer Video-Stuecke (bleibt bei Netzproblemen erhalten) ----------
+let db = null;
+function dbOeffnen() {
+  return new Promise(ok => {
+    try {
+      const r = indexedDB.open('ca_studio', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('teile');
+      r.onsuccess = () => { db = r.result; ok(); };
+      r.onerror = () => ok();
+    } catch (e) { ok(); }
+  });
+}
+const dbTx = (modus, f) => new Promise((ok, nein) => {
+  if (!db) return ok(null);
+  const t = db.transaction('teile', modus); const s = t.objectStore('teile'); const r = f(s);
+  t.oncomplete = () => ok(r && r.result); t.onerror = () => nein(t.error);
+});
+const ablegen = (key, wert) => dbTx('readwrite', s => s.put(wert, key));
+const entfernen = key => dbTx('readwrite', s => s.delete(key));
+const alleSchluessel = () => dbTx('readonly', s => s.getAllKeys());
+const lesen = key => dbTx('readonly', s => s.get(key));
+
+// ---------- Hochladen ----------
+const warteschlange = []; const imSpeicher = new Map();
+let laeuft = 0, hochgeladen = 0, gesamt = 0, fertigInfo = null;
+function blobZuB64(b) { return new Promise((ok, nein) => { const f = new FileReader();
+  f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = nein; f.readAsDataURL(b); }); }
+function einreihen(key, eintrag) { gesamt++; warteschlange.push(key); imSpeicher.set(key, eintrag); pumpen(); }
+async function pumpen() {
+  while (laeuft < 2 && warteschlange.length) {
+    const key = warteschlange.shift(); laeuft++;
+    (async () => {
+      try {
+        const e = imSpeicher.get(key) || await lesen(key);
+        if (e) {
+          const alt = {raum, schluessel}; raum = e.raum; schluessel = e.k;
+          try { await senden({typ: 'teil', lauf: e.lauf, nr: e.nr, daten: await blobZuB64(e.blob)}, 8); }
+          finally { raum = alt.raum || raum; schluessel = alt.schluessel || schluessel; }
+          await entfernen(key);
+        }
+        imSpeicher.delete(key); hochgeladen++;
+      } catch (err) {
+        if (err.endgueltig) { imSpeicher.delete(key); hochgeladen++; }
+        else { warteschlange.push(key); await new Promise(r => setTimeout(r, 10000)); }
+      } finally { laeuft--; fortschritt(); pumpen(); }
+    })();
+  }
+  fortschritt();
+}
+function fortschritt() {
+  const p = gesamt ? Math.round(100 * hochgeladen / gesamt) : 100;
+  $('f-balken').style.width = p + '%';
+  if (fertigInfo && !warteschlange.length && !laeuft) abschliessen();
+  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'upload', p}));
+}
+async function abschliessen() {
+  const info = fertigInfo; fertigInfo = null;
+  try {
+    await senden({typ: 'fertig', lauf: info.lauf, info}, 10);
+    $('f-titel').textContent = 'Fertig hochgeladen ✅';
+    $('f-text').textContent = rolle === 'gast' ? 'Danke! Du kannst die Seite jetzt schließen.' :
+      'Alles da. Die Podcast-Zentrale holt die Aufnahme automatisch.';
+    $('f-balken').style.width = '100%';
+  } catch (e) { fertigInfo = info; msg('f-msg', 'Hochladen hängt – bitte Internet prüfen. Es geht automatisch weiter.', true);
+    setTimeout(fortschritt, 15000); }
+}
+async function altesNachholen() {  // Stuecke, die beim letzten Mal nicht mehr hochgeladen wurden
+  const keys = (await alleSchluessel()) || [];
+  for (const k of keys) { gesamt++; warteschlange.push(k); }
+  if (keys.length) pumpen();
+}
+
+// ---------- Kamera ----------
+let strom = null, pegelTimer = null;
+async function kameraAn() {
+  strom = await navigator.mediaDevices.getUserMedia({
+    video: {facingMode: 'user', width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30, max: 30}},
+    audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}
+  });
+  $('v-bild').srcObject = strom;
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(strom).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    pegelTimer = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0;
+      for (const v of buf) m = Math.max(m, Math.abs(v - 128)); $('v-pegel').style.width = Math.min(100, m * 1.6) + '%'; }, 100);
+  } catch (e) {}
+}
+const quer = () => (screen.orientation ? screen.orientation.type.startsWith('landscape') : innerWidth > innerHeight);
+function drehHinweis() { $('drehen').classList.toggle('an', !quer() && /Mobi|Android|iPhone/.test(navigator.userAgent)); }
+addEventListener('resize', drehHinweis);
+let wachSperre = null;
+async function wachHalten() { try { wachSperre = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && studioAn) wachHalten(); });
+
+// ---------- Videoanruf (direkt, verschluesselt) ----------
+let pc = null, kanal = null, studioAn = false, versatz = 0, angebotId = '', pollTimer = null;
+const status = t => { $('status').textContent = t; };
+function pcNeu() {
+  if (pc) try { pc.close(); } catch (e) {}
+  pc = new RTCPeerConnection({iceServers: STUN});
+  strom.getTracks().forEach(t => pc.addTrack(t, strom));
+  pc.ontrack = e => { if ($('fern').srcObject !== e.streams[0]) $('fern').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    if (s === 'connected') { status('Verbunden 🔒'); bitrateBegrenzen(); }
+    if (s === 'failed' || s === 'disconnected') { status('Verbindung weg – verbinde neu … (Aufnahme läuft weiter)');
+      if (rolle === 'gast' && s === 'failed') setTimeout(gastVerbinden, 2000); }
+  };
+  pc.ondatachannel = e => kanalNutzen(e.channel);
+}
+function bitrateBegrenzen() {  // Anruf schont das Handy; die Aufnahme bleibt in voller Qualitaet
+  pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video') {
+    const p = s.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+    p.encodings[0].maxBitrate = 1200000; p.encodings[0].scaleResolutionDownBy = 2; s.setParameters(p).catch(() => {}); } });
+}
+const kandidatenFertig = () => new Promise(ok => {
+  if (pc.iceGatheringState === 'complete') return ok();
+  const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); ok(); } };
+  pc.addEventListener('icegatheringstatechange', f); setTimeout(ok, 4000);
+});
+async function gastVerbinden() {
+  pcNeu();
+  kanalNutzen(pc.createDataChannel('steuer'));
+  await pc.setLocalDescription(await pc.createOffer());
+  await kandidatenFertig();
+  angebotId = Math.random().toString(36).slice(2, 10);
+  await senden({typ: 'signal', was: 'angebot', wert: {id: angebotId, sdp: pc.localDescription.sdp}});
+  status('Warte auf Mira …');
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try { const a = await holen('antwort');
+      if (a && a.id === angebotId && pc.signalingState === 'have-local-offer') {
+        clearInterval(pollTimer); await pc.setRemoteDescription({type: 'answer', sdp: a.sdp}); status('Verbinde …'); }
+    } catch (e) {}
+  }, 2000);
+}
+let letztesAngebot = '';
+function miraWarten() {
+  status('Warte auf deinen Gast …');
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try { const a = await holen('angebot');
+      if (a && a.id !== letztesAngebot) {
+        letztesAngebot = a.id; pcNeu();
+        await pc.setRemoteDescription({type: 'offer', sdp: a.sdp});
+        await pc.setLocalDescription(await pc.createAnswer());
+        await kandidatenFertig();
+        await senden({typ: 'signal', was: 'antwort', wert: {id: a.id, sdp: pc.localDescription.sdp}});
+        status('Gast gefunden – verbinde …');
+      }
+    } catch (e) {}
+  }, 2000);  // laeuft weiter: wenn der Gast neu verbindet, kommt ein neues Angebot
+}
+function kanalNutzen(c) {
+  kanal = c;
+  c.onopen = () => { if (rolle === 'gast') uhrAbgleichen(); else $('g-start').hidden = !!rec; };
+  c.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } nachricht(m); };
+}
+// Uhren beider Handys abgleichen -> die Zentrale legt die Videos spaeter genau uebereinander
+const pings = [];
+function uhrAbgleichen() { pings.length = 0; for (let i = 0; i < 8; i++) setTimeout(() =>
+  kanal.readyState === 'open' && kanal.send(JSON.stringify({t: 'ping', a: Date.now()})), i * 250); }
+function nachricht(m) {
+  if (m.t === 'ping') kanal.send(JSON.stringify({t: 'pong', a: m.a, b: Date.now()}));
+  else if (m.t === 'pong') { const c = Date.now(); pings.push({rtt: c - m.a, off: m.b - (m.a + c) / 2});
+    const best = pings.slice().sort((x, y) => x.rtt - y.rtt)[0]; versatz = best.off; }
+  else if (m.t === 'start') starten(m.lauf);
+  else if (m.t === 'stop') beenden();
+  else if (m.t === 'upload' && rolle === 'mira' && !rec) status('Gast lädt hoch: ' + m.p + ' %');
+}
+
+// ---------- Aufnahme ----------
+let rec = null, lauf = '', nr = 0, startMs = 0;
+function format() {
+  for (const t of ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+async function starten(l) {
+  if (rec) return;
+  lauf = l; nr = 0;
+  const z = $('zaehler'); z.classList.add('an');
+  for (const n of [3, 2, 1]) { z.textContent = n; await new Promise(r => setTimeout(r, 1000)); }
+  z.classList.remove('an');
+  const typ = format();
+  rec = new MediaRecorder(strom, Object.assign({videoBitsPerSecond: VIDEO_BPS, audioBitsPerSecond: 128000}, typ ? {mimeType: typ} : {}));
+  rec.onstart = () => { startMs = Date.now(); };
+  rec.ondataavailable = async e => {
+    if (!e.data || !e.data.size) return;
+    const eintrag = {raum, k: schluessel, lauf, nr: nr++, blob: e.data};
+    const key = lauf + '_' + String(eintrag.nr).padStart(5, '0');
+    try { await ablegen(key, eintrag); } catch (x) {}
+    einreihen(key, eintrag);
+  };
+  rec.onstop = () => {
+    const s = strom.getVideoTracks()[0].getSettings();
+    fertigInfo = {lauf, teile: nr, mime: rec.mimeType || typ, start_ms: Math.round(startMs + (rolle === 'gast' ? versatz : 0)),
+      ende_ms: Math.round(Date.now() + (rolle === 'gast' ? versatz : 0)), uhr_genau_ms: pings.length ?
+      Math.min(...pings.map(p => p.rtt)) / 2 : null, breite: s.width, hoehe: s.height, quer: quer(), geraet: navigator.userAgent};
+    rec = null; $('rec').classList.remove('an');
+    zeige('s-ende'); $('studio').classList.remove('an'); fortschritt();
+  };
+  rec.start(TEIL_MS);
+  $('rec').classList.add('an');
+  if (rolle === 'mira') { $('g-start').hidden = true; $('g-stop').hidden = false; }
+}
+function beenden() {
+  if (rec && rec.state !== 'inactive') rec.stop();
+}
+
+// ---------- Ablauf ----------
+async function insStudio() {
+  clearInterval(pegelTimer);
+  $('ich').srcObject = strom; $('studio').classList.add('an'); studioAn = true;
+  drehHinweis(); wachHalten();
+  if (rolle === 'gast') await gastVerbinden(); else miraWarten();
+}
+$('g-start').onclick = () => {
+  if (!quer()) { status('Bitte erst das Handy quer drehen.'); return; }
+  const l = Date.now().toString(36);
+  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'start', lauf: l}));
+  else if (!window.confirmOhneGast) { window.confirmOhneGast = true; status('Gast ist noch nicht verbunden – nochmal tippen, um trotzdem zu starten.'); return; }
+  starten(l);
+};
+$('g-stop').onclick = () => {
+  if (kanal && kanal.readyState === 'open') kanal.send(JSON.stringify({t: 'stop'}));
+  beenden(); $('g-stop').hidden = true;
+};
+$('g-auflegen').onclick = () => {
+  if (rec) { if (rolle === 'mira') $('g-stop').onclick(); else beenden(); return; }
+  try { pc && pc.close(); } catch (e) {}
+  clearInterval(pollTimer); $('studio').classList.remove('an'); studioAn = false;
+  zeige(rolle === 'mira' ? 's-mira' : 's-ende');
+  if (rolle === 'gast' && !gesamt) { $('f-titel').textContent = 'Aufgelegt'; $('f-text').textContent = 'Es wurde nichts aufgenommen.'; }
+};
+$('v-kamera').onclick = async () => {
+  try { await kameraAn(); $('v-kamera').hidden = true; $('v-test').hidden = false; msg('v-msg', ''); }
+  catch (e) { msg('v-msg', 'Kamera/Mikrofon nicht erlaubt. Bitte in den Browser-Einstellungen erlauben und die Seite neu laden. (' + e.name + ')', true); }
+};
+$('v-rein').onclick = insStudio;
+
+$('e-ok').onclick = async () => {
+  url = $('e-url').value.trim(); schluessel = $('e-k').value.trim();
+  if (!/^https:\/\/script\.google\.com\//.test(url)) return msg('e-msg', 'Die Adresse muss mit https://script.google.com/ beginnen.', true);
+  try { const r = await (await fetch(url + '?' + new URLSearchParams({typ: 'test', k: schluessel}))).json();
+    if (!r.ok) throw new Error('Schlüssel falsch');
+    speicher.url = url; speicher.k = schluessel; speichern(); start();
+  } catch (e) { msg('e-msg', 'Hat nicht geklappt: ' + e.message, true); }
+};
+$('m-neu').onclick = async () => {
+  raum = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+  $('m-neu').disabled = true; msg('m-msg', 'Lege Gespräch an …');
+  try {
+    const r = await senden({typ: 'raum'}, 3);
+    const link = location.origin + location.pathname + '#gast/' + raum + '/' + r.gast + '/' + b64e(url);
+    speicher.raum = raum; speicher.link = link; speichern();
+    $('m-link').textContent = link; $('m-raum').hidden = false; msg('m-msg', '');
+  } catch (e) { msg('m-msg', 'Hat nicht geklappt: ' + e.message, true); }
+  $('m-neu').disabled = false;
+};
+const einladung = () => 'Hallo! Hier ist der Link für unsere Podcast-Aufnahme „Challenge Accepted“. Bitte am Handy öffnen ' +
+  '(Kopfhörer bereitlegen, Handy quer hinstellen): ' + speicher.link;
+$('m-teilen').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(einladung()); };
+$('m-kopie').onclick = async () => { try { await navigator.clipboard.writeText(speicher.link); msg('m-msg', 'Link kopiert ✅'); }
+  catch (e) { msg('m-msg', 'Bitte den Link oben gedrückt halten und kopieren.'); } };
+$('m-los').onclick = () => { raum = speicher.raum; $('v-titel').textContent = 'Kamera-Check'; zeige('s-vorber'); };
+
+async function start() {
+  if (!window.RTCPeerConnection || !navigator.mediaDevices || !window.MediaRecorder) {
+    document.body.innerHTML = '<div class="seite an"><h1>Bitte anderen Browser nutzen</h1><p>Öffne den Link in Safari (iPhone) oder Chrome (Android).</p></div>';
+    return;
+  }
+  await dbOeffnen(); altesNachholen();
+  if (rolle === 'gast') {
+    if (!url || !raum) { document.body.innerHTML = '<div class="seite an"><h1>Link unvollständig</h1><p>Bitte den ganzen Link öffnen.</p></div>'; return; }
+    $('v-titel').textContent = 'Willkommen bei Challenge Accepted!'; zeige('s-vorber');
+  } else if (!url || !schluessel) zeige('s-einrichten');
+  else { zeige('s-mira'); if (speicher.link) { $('m-link').textContent = speicher.link; $('m-raum').hidden = false;
+    $('m-offen').textContent = 'Zuletzt angelegtes Gespräch wird angezeigt. Für einen neuen Gast: „Gespräch anlegen“.'; } }
+}
+start();
+}
+</script>
+</body>
+</html>
