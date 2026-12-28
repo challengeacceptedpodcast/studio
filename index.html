@@ -64,7 +64,7 @@ label{display:block;margin-top:14px;font-weight:600}
 </head>
 <body>
 
-<!-- Einrichtung (nur Mira, einmal pro Handy) -->
+<!-- Einrichtung (nur Host, einmal pro Handy) -->
 <section class="seite" id="s-einrichten">
   <div class="logo"><img src="motiv.jpg" alt=""><div class="t">Challenge<span>Accepted</span><small>Studio · Hinschauen. Hinterfragen. Handeln.</small></div></div>
   <h1>Einrichtung</h1>
@@ -77,8 +77,8 @@ label{display:block;margin-top:14px;font-weight:600}
   <div id="e-msg"></div>
 </section>
 
-<!-- Mira: Start -->
-<section class="seite" id="s-mira">
+<!-- Host: Start -->
+<section class="seite" id="s-host">
   <div class="logo"><img src="motiv.jpg" alt=""><div class="t">Challenge<span>Accepted</span><small>Studio · Hinschauen. Hinterfragen. Handeln.</small></div></div>
   <h1>Neues Ferngespräch</h1>
   <p>Tippe auf „Gespräch anlegen“. Dann schickst du den Link an deine Gäste (bis zu 3 – also max. 4 Personen).</p>
@@ -109,7 +109,7 @@ label{display:block;margin-top:14px;font-weight:600}
 <section class="seite" id="s-pw">
   <div class="logo"><img src="motiv.jpg" alt=""><div class="t">Challenge<span>Accepted</span><small>Studio · Hinschauen. Hinterfragen. Handeln.</small></div></div>
   <h1>Willkommen!</h1>
-  <p>Bitte gib das Passwort ein, das du von Mira bekommen hast.</p>
+  <p>Bitte gib das Passwort ein, das du vom Podcast-Host bekommen hast.</p>
   <label for="pw-ein">Passwort</label>
   <input id="pw-ein" type="password" autocomplete="off">
   <button id="pw-ok">Weiter</button>
@@ -124,7 +124,7 @@ label{display:block;margin-top:14px;font-weight:600}
   <div class="hinweis">🎧 <b>Kopfhörer</b> tragen – sonst hallt es in der Aufnahme.</div>
   <div class="hinweis">📶 Bitte <b>WLAN</b> nutzen (ca. 10 Mbit/s Upload, bei 3–4 Personen wichtig).</div>
   <div class="hinweis">🔋 Handy ans <b>Ladekabel</b>, Bildschirm bleibt an. Andere Apps schließen.</div>
-  <div class="hinweis">🔴 Mira <b>startet und beendet</b> die Aufnahme. Du siehst oben „● REC“, solange aufgenommen wird.</div>
+  <div class="hinweis">🔴 Der Host <b>startet und beendet</b> die Aufnahme. Du siehst oben „● REC“, solange aufgenommen wird.</div>
   <div class="hinweis">✅ <b>Nach dem Gespräch:</b> Seite bitte offen lassen, bis <b>„✅ 100 %“</b> erscheint – meist nur wenige Sekunden. Erst dann schließen.</div>
   <button id="v-kamera">Kamera &amp; Mikrofon erlauben</button>
   <div id="v-test" hidden>
@@ -175,7 +175,8 @@ const speichern = () => { try { localStorage.setItem('ca_studio', JSON.stringify
 
 // Rolle aus dem Link: #gast/<raum>/<token>/<url-base64>  oder  #einrichten/<url-base64>/<schluessel>
 const teile = location.hash.slice(1).split('/');
-let rolle = 'mira', raum = '', schluessel = '', url = '';
+const CHEF = atob('bWlyYQ==');  // Kennung der Gastgeberin im Speicher-Skript
+let rolle = CHEF, raum = '', schluessel = '', url = '';
 const b64d = s => { try { return atob(s.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return ''; } };
 const b64e = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 let mitPasswort = false;
@@ -187,8 +188,8 @@ if (teile[0] === 'gast' && teile.length === 1) {
   speicher.url = b64d(teile[1]); speicher.k = teile[2]; speichern();
   history.replaceState(null, '', location.pathname);
 }
-if (rolle === 'mira') { url = speicher.url || ''; schluessel = speicher.k || ''; }
-if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) url = '';  // nur Miras Google-Skript
+if (rolle === CHEF) { url = speicher.url || ''; schluessel = speicher.k || ''; }
+if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) url = '';  // nur das eigene Google-Skript
 
 const zeige = id => { document.querySelectorAll('.seite').forEach(s => s.classList.toggle('an', s.id === id)); };
 const msg = (id, text, fehler) => { const d = $(id); d.innerHTML = ''; if (!text) return;
@@ -267,7 +268,7 @@ function fortschritt() {
   $('f-prozent').textContent = (p >= 100 && !fertigInfo && !offeneLesen().length && !warteschlange.length && !laeuft && gesamt ? '✅ 100' : p) + ' %';
   if (!fertigInfo && !warteschlange.length && !laeuft && offeneLesen().length) fertigInfo = offeneLesen()[0];
   if (fertigInfo && !warteschlange.length && !laeuft) abschliessen();
-  if (rolle === 'gast') anMira({t: 'upload', p});
+  if (rolle === 'gast') anHost({t: 'upload', p});
 }
 async function abschliessen() {
   const info = fertigInfo; fertigInfo = null;
@@ -314,10 +315,10 @@ async function wachHalten() { try { wachSperre = await navigator.wakeLock.reques
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && studioAn) wachHalten(); });
 
 // ---------- Videoanruf (direkt, verschluesselt; bis zu 4 Personen, jeder mit jedem) ----------
-const PERSONEN = ['mira', 'gast1', 'gast2', 'gast3'];
+const PERSONEN = [CHEF, 'gast1', 'gast2', 'gast3'];
 const rang = w => PERSONEN.indexOf(w);
-const nameVon = w => w === 'mira' ? 'Mira' : 'Gast ' + w.slice(4);
-let ich = rolle === 'mira' ? 'mira' : '';
+const nameVon = w => w === CHEF ? 'Host' : 'Gast ' + w.slice(4);
+let ich = rolle === CHEF ? CHEF : '';
 const verb = {};  // pro Person: {pc, kanal, id, seit, weg, video}
 let studioAn = false, versatz = 0, pollTimer = null, lageLaeuft = false;
 const status = t => { $('status').textContent = t; };
@@ -330,7 +331,7 @@ function anzeigen() {  // 1 Gegenueber: gross + ich klein; ab 3 Personen: Raster
   Object.keys(verb).forEach(p => { if (verb[p].video) verb[p].video.hidden = !sichtbar.includes(p); });
   b.classList.toggle('viele', sichtbar.length >= 2);
   const n = verbunden().length;
-  if (Date.now() > statusFest) status((rec ? '● ' : '') + (n ? 'Verbunden 🔒 · ' + (n + 1) + ' Personen' : (rolle === 'mira' ? 'Warte auf Gäste …' : 'Warte auf Mira …')));
+  if (Date.now() > statusFest) status((rec ? '● ' : '') + (n ? 'Verbunden 🔒 · ' + (n + 1) + ' Personen' : (rolle === CHEF ? 'Warte auf Gäste …' : 'Warte auf den Host …')));
 }
 function verbindungNeu(p) {
   const alt = verb[p];
@@ -404,24 +405,24 @@ async function lage() {  // alle 2 Sek.: wer ist da, neue Verbindungsdaten?
 function kanalNutzen(p, c) {
   const v = verb[p]; if (v) v.kanal = c;
   c.onopen = () => {
-    if (rolle === 'gast' && p === 'mira') uhrAbgleichen();
-    if (rolle === 'mira' && rec) c.send(JSON.stringify({t: 'start', lauf}));  // spaet dazugekommen -> nimmt mit auf
+    if (rolle === 'gast' && p === CHEF) uhrAbgleichen();
+    if (rolle === CHEF && rec) c.send(JSON.stringify({t: 'start', lauf}));  // spaet dazugekommen -> nimmt mit auf
   };
   c.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } nachricht(p, m, c); };
 }
-const anMira = m => { const v = verb.mira; if (v && v.kanal && v.kanal.readyState === 'open') v.kanal.send(JSON.stringify(m)); };
+const anHost = m => { const v = verb[CHEF]; if (v && v.kanal && v.kanal.readyState === 'open') v.kanal.send(JSON.stringify(m)); };
 const anAlle = m => Object.values(verb).forEach(v => { if (v.kanal && v.kanal.readyState === 'open') v.kanal.send(JSON.stringify(m)); });
-// Uhren mit Miras Handy abgleichen -> die Zentrale legt die Videos spaeter genau uebereinander
+// Uhren mit dem Host-Handy abgleichen -> die Zentrale legt die Videos spaeter genau uebereinander
 const pings = [];
-function uhrAbgleichen() { pings.length = 0; for (let i = 0; i < 8; i++) setTimeout(() => anMira({t: 'ping', a: Date.now()}), i * 250); }
+function uhrAbgleichen() { pings.length = 0; for (let i = 0; i < 8; i++) setTimeout(() => anHost({t: 'ping', a: Date.now()}), i * 250); }
 const gastUpload = {};
 function nachricht(p, m, c) {
   if (m.t === 'ping') c.send(JSON.stringify({t: 'pong', a: m.a, b: Date.now()}));
-  else if (m.t === 'pong' && p === 'mira') { const z = Date.now(); pings.push({rtt: z - m.a, off: m.b - (m.a + z) / 2});
+  else if (m.t === 'pong' && p === CHEF) { const z = Date.now(); pings.push({rtt: z - m.a, off: m.b - (m.a + z) / 2});
     const best = pings.slice().sort((x, y) => x.rtt - y.rtt)[0]; versatz = best.off; }
-  else if (m.t === 'start' && p === 'mira' && rolle === 'gast') starten(m.lauf);  // nur Mira steuert die Aufnahme
-  else if (m.t === 'stop' && p === 'mira' && rolle === 'gast') beenden();
-  else if (m.t === 'upload' && rolle === 'mira') { gastUpload[p] = m.p;
+  else if (m.t === 'start' && p === CHEF && rolle === 'gast') starten(m.lauf);  // nur Host steuert die Aufnahme
+  else if (m.t === 'stop' && p === CHEF && rolle === 'gast') beenden();
+  else if (m.t === 'upload' && rolle === CHEF) { gastUpload[p] = m.p;
     $('f-gast').textContent = Object.keys(gastUpload).sort().map(g => nameVon(g) + ': ' +
       (gastUpload[g] >= 100 ? 'fertig ✅' : gastUpload[g] + ' %')).join(' · '); }
 }
@@ -463,7 +464,7 @@ async function starten(l) {
   };
   rec.start(TEIL_MS);
   $('rec').classList.add('an');
-  if (rolle === 'mira') { $('g-start').hidden = true; $('g-stop').hidden = false; }
+  if (rolle === CHEF) { $('g-start').hidden = true; $('g-stop').hidden = false; }
 }
 function beenden() {
   if (rec && rec.state !== 'inactive') rec.stop();
@@ -480,7 +481,7 @@ async function insStudio() {
   clearInterval(pegelTimer);
   $('ich').srcObject = strom; $('studio').classList.add('an'); studioAn = true;
   drehHinweis(); wachHalten();
-  if (rolle === 'mira') $('g-start').hidden = false;
+  if (rolle === CHEF) $('g-start').hidden = false;
   anzeigen(); clearInterval(pollTimer); pollTimer = setInterval(lage, 2000); lage();
 }
 $('g-start').onclick = () => {
@@ -497,15 +498,15 @@ $('g-stop').onclick = () => {
 };
 let verlassenTipp = 0;
 $('g-auflegen').onclick = () => {
-  if (rec && rolle === 'mira') { $('g-stop').onclick(); return; }
+  if (rec && rolle === CHEF) { $('g-stop').onclick(); return; }
   if (rec && rolle === 'gast') {  // Gast: Aufnahme beendet nur der Host – Verlassen nur mit zweitem Tipp
     if (Date.now() - verlassenTipp > 5000) { verlassenTipp = Date.now();
-      meldung('Die Aufnahme beendet Mira. Nur im Notfall: innerhalb von 5 Sek. nochmal „Auflegen“ tippen.'); return; }
+      meldung('Die Aufnahme beendet der Host. Nur im Notfall: innerhalb von 5 Sek. nochmal „Auflegen“ tippen.'); return; }
     beenden(); return;
   }
   Object.values(verb).forEach(v => { try { v.pc.close(); } catch (e) {} });
   clearInterval(pollTimer); $('studio').classList.remove('an'); studioAn = false;
-  zeige(rolle === 'mira' ? 's-mira' : 's-ende');
+  zeige(rolle === CHEF ? 's-host' : 's-ende');
   if (rolle === 'gast' && !gesamt) { $('f-titel').textContent = 'Aufgelegt'; $('f-text').textContent = 'Es wurde nichts aufgenommen.'; }
 };
 $('v-kamera').onclick = async () => {
@@ -574,7 +575,7 @@ $('pw-ok').onclick = async () => {
     const j = await (await fetch(SKRIPT, {method: 'POST', body: JSON.stringify({typ: 'eintritt', pw})})).json();
     if (!j.ok) throw new Error(j.fehler === 'passwort' ? 'Passwort stimmt nicht.' : j.fehler === 'gesperrt' ?
       'Zu viele Versuche – bitte in einer Stunde nochmal.' : j.fehler === 'kein gespraech' ?
-      'Mira hat das Gespräch noch nicht gestartet. Bitte gleich nochmal versuchen.' : j.fehler);
+      'Der Host hat das Gespräch noch nicht gestartet. Bitte gleich nochmal versuchen.' : j.fehler);
     raum = j.raum; schluessel = j.gast; msg('pw-msg', '');
     $('v-titel').textContent = 'Willkommen bei Challenge Accepted!'; zeige('s-vorber');
   } catch (e) { msg('pw-msg', e.message, true); }
@@ -608,7 +609,7 @@ async function start() {
     if (!url || !raum) { document.body.innerHTML = '<div class="seite an"><h1>Link unvollständig</h1><p>Bitte den ganzen Link öffnen.</p></div>'; return; }
     $('v-titel').textContent = 'Willkommen bei Challenge Accepted!'; zeige('s-vorber');
   } else if (!url || !schluessel) zeige('s-einrichten');
-  else { zeige('s-mira'); if (speicher.link) { $('m-link').textContent = speicher.link; $('m-raum').hidden = false;
+  else { zeige('s-host'); if (speicher.link) { $('m-link').textContent = speicher.link; $('m-raum').hidden = false;
     $('m-offen').textContent = 'Zuletzt angelegtes Gespräch wird angezeigt. Für einen neuen Gast: „Gespräch anlegen“.'; } }
 }
 start();
