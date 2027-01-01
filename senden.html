@@ -37,6 +37,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 .liste label{display:block;font-weight:600;margin:12px 0 6px}.teile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .teil{position:relative;aspect-ratio:9/16;border-radius:10px;border:2px solid var(--rand);background:#050a15 center/cover;overflow:hidden}.teil span{position:absolute;inset:auto 0 0;background:#080e1ce6;font-size:13px;font-weight:600;text-align:center;padding:4px 2px}
 .teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt{border-color:var(--akz)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}
+.liste button.teil{display:block;width:100%;min-height:0;margin:0;padding:0;background:#050a15 center/cover;border-radius:10px;opacity:1}.liste button.teil.laedt{border-color:var(--akz)}.liste button.teil span{color:var(--ink)}
 .reihe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px;padding:0 14px 6px}.reihe img{width:82%;flex:none;scroll-snap-align:center;border-radius:12px;aspect-ratio:4/5;background:#050a15}
 .liste textarea.kurz{min-height:84px;margin-top:8px}
 .reiter{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:0 0 24px;background:var(--card);border-radius:16px}.reiter button{min-height:52px;padding:8px;background:none;color:var(--ink);font-size:16px}
@@ -59,7 +60,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 <textarea id="anweisung" aria-label="Worum geht es?" hidden></textarea><p class="k" id="memoinfo">Claude schreibt daraus Text und Hashtags.</p></div></div>
 <label class="haken" id="schutzfeld"><input type="checkbox" id="schutz" checked><span>Alle Gesichter außer meinem verpixeln</span></label>
 <button id="los">Senden</button></form>
-<div id="lauf" hidden><progress id="p" max="100" value="0"></progress><p class="k">Lass diese Seite offen, bis alles gesendet ist.</p></div>
+<div id="lauf" hidden><p class="k">Warte, bis „Gesendet“ dasteht. Danach kannst du die App schließen. Schließt du sie früher, geht das Senden beim nächsten Öffnen weiter.</p></div>
 <p id="msg" role="status"></p>
 <section id="stand" hidden><h2>Deine Videos</h2><ul id="liste" class="liste"></ul></section></div>
 <div id="t2" role="tabpanel" aria-labelledby="r2" hidden><h1>Beitragsvorschläge</h1><p class="k" id="leer">Gerade ist kein Vorschlag da. Montags und donnerstags kommt ein neuer.</p><ul id="ideen" class="liste" style="margin-top:0"></ul></div>
@@ -84,35 +85,50 @@ $('key').oninput=()=>{const k=$('key').value.replace(/\s+/g,'').toLowerCase();sc
  key=k;const ok=merkeKey(k);schluesselInfo.textContent=ok?'Schlüssel gespeichert. Videos werden geladen …':'Dieser Tab kann nichts speichern. Öffne die Seite in einem normalen Tab, nicht im privaten.';schluesselInfo.className=ok?'gut':'rot';holen()};
 if(!key)$('zugang').hidden=false;
 const istIdee=x=>x.vorschau&&x.vorschau.art==='karte'||/^Beitrag: /.test(x.name||'');
-const auftraege=new Map,gestoppt=new Set,lokal=new Map;let sendet=null;
-async function senden(d,vor,extra){const id=[d.name,d.size,d.lastModified].join('|');
- if(!auftraege.has(id))auftraege.set(id,{raum:'post'+Date.now(),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),fertig:new Set});
- const a=auftraege.get(id),n=Math.ceil(d.size/TEIL);sendet={id:a.raum,name:d.name,prozent:0};zeigen();
+const gestoppt=new Set,lokal=new Map,lager=new Map;let sendet=null,laeuft=false;
+// Noch nicht fertig gesendete Videos bleiben im Handy gemerkt: App zu und wieder auf -> es geht dort weiter
+const db=()=>new Promise((ja,nein)=>{const r=indexedDB.open('ca_warten',1);r.onupgradeneeded=()=>r.result.createObjectStore('v',{keyPath:'raum'});r.onsuccess=()=>ja(r.result);r.onerror=()=>nein(r.error)});
+const tu=async f=>{const d=await db();try{const t=d.transaction('v','readwrite'),r=f(t.objectStore('v'));await new Promise((a,b)=>{t.oncomplete=a;t.onerror=t.onabort=()=>b(t.error)});return r.result}finally{d.close()}};
+const ab=(r,w)=>{try{return w===undefined?localStorage.getItem('ca_ab_'+r):w?localStorage.setItem('ca_ab_'+r,'1'):localStorage.removeItem('ca_ab_'+r)}catch(e){}};
+async function merken(v){lager.set(v.raum,v);try{await tu(l=>l.put({raum:v.raum,lauf:v.lauf,d:v.d,extra:v.extra,zeit:v.zeit}));if(!lager.has(v.raum))await tu(l=>l.delete(v.raum))}catch(e){}}
+async function vergessen(r){lager.delete(r);try{await tu(l=>l.delete(r))}catch(e){}ab(r,0)}
+async function senden(v,vor){const d=v.d,a=v,n=Math.ceil(d.size/TEIL);sendet={id:a.raum,name:d.name,prozent:Math.round(a.fertig.size/n*100)};zeigen();
  let i=0;const arb=async()=>{while(i<n&&!gestoppt.has(a.raum)){const nr=i++;if(a.fertig.has(nr))continue;
    await post({raum:a.raum,typ:'teil',lauf:a.lauf,nr,daten:await b64(d.slice(nr*TEIL,(nr+1)*TEIL))});a.fertig.add(nr);
-   const q=Math.round(a.fertig.size/n*100);$('p').value=q;sendet.prozent=q;msg(`${vor}Wird gesendet … ${q} %`);zeigen()}};
- await Promise.all(Array.from({length:12},arb));auftraege.delete(id);
- if(gestoppt.has(a.raum)){sendet=null;await wegraeumen(a.raum);return false}
+   if(sendet)sendet.prozent=Math.round(a.fertig.size/n*100);msg(vor);zeigen()}};
+ const e=(await Promise.allSettled(Array.from({length:12},arb))).find(r=>r.status==='rejected');
+ if(gestoppt.has(a.raum)){sendet=null;await wegraeumen(a.raum);await vergessen(a.raum);return false}
+ if(e)throw e.reason;
  // Google-Skript: Infos nur bis 20.000 Zeichen, darum geht das Memo als eigener Teil
- const{memo:sm,...rest}=extra;if(sm)await post({raum:a.raum,typ:'teil',lauf:sm.lauf,nr:0,daten:await b64(sm.ton)});
- await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});
- lokal.set(a.raum,{name:d.name,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();return true}
+ const{memo:sm,...rest}=a.extra;if(sm)await post({raum:a.raum,typ:'teil',lauf:sm.lauf,nr:0,daten:await b64(sm.ton)});
+ ab(a.raum,1);await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});
+ lokal.set(a.raum,{name:d.name,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();await vergessen(a.raum);return true}
+async function allesSenden(){if(laeuft||!lager.size||!key)return 0;laeuft=true;$('los').disabled=true;$('lauf').hidden=false;msg('');let ok=0,nr=0,wl;
+ try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ try{while(lager.size){const v=[...lager.values()][0];nr++;if(await senden(v,lager.size>1||nr>1?`Noch ${lager.size} ${lager.size>1?'Videos':'Video'}`:''))ok++}
+  msg('');if(ok)$('stand').scrollIntoView({behavior:'smooth'});else msg('Abgebrochen. Es wurde nichts gesendet.')}
+ catch(x){sendet=null;if(x.message==='schluessel'){key='';$('zugang').hidden=false;msg('Der Schlüssel wurde nicht angenommen. Gib ihn noch einmal ein.','rot')}
+  else{msg('Das Senden ist kurz unterbrochen. Es geht von selbst weiter.');setTimeout(()=>{if(!document.hidden)weiter()},6000)}}
+ finally{laeuft=false;$('los').disabled=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}return ok}
+// Nach dem Oeffnen: liegen gebliebene Videos weitersenden, nie doppelt
+let geladen=false;async function weiter(){if(laeuft||!key)return;
+ if(!geladen){let l;try{l=await tu(l=>l.getAll())}catch(e){l=[]}geladen=true;for(const v of l)if(!lager.has(v.raum))lager.set(v.raum,{...v,fertig:new Set})}
+ if(!lager.size)return;let da;try{da=(await lies({typ:'liste'})).raeume}catch(e){return}
+ for(const v of[...lager.values()]){const r=da.find(r=>r.raum===v.raum);
+  if(ab(v.raum)&&(!r||r.dateien.some(d=>d.n.endsWith('_fertig.json')))||Date.now()-v.zeit>864e5){await vergessen(v.raum);continue}
+  v.fertig=new Set((r?r.dateien:[]).map(d=>d.n.match(/^mira_([a-z0-9]+)_(\d{5})\.part$/)).filter(m=>m&&m[1]===v.lauf).map(m=>+m[2]))}
+ await allesSenden()}
 $('f').onsubmit=async e=>{e.preventDefault();const alle=[...$('datei').files];
- if(!alle.length)return msg('Wähle zuerst ein Video aus.','rot');
+ if(!alle.length)return lager.size?weiter():msg('Wähle zuerst ein Video aus.','rot');
  if(rek)return msg('Beende zuerst die Aufnahme deines Sprachmemos.','rot');
  if(wert('art')==='beitrag'&&alle.length>1)return msg('Sende Beiträge einzeln, damit Überschrift und Memo zum Video passen.','rot');
  if(!key){key=$('key').value.trim();if(!/^[0-9a-f]{40}$/.test(key)){key='';return msg('Der Schlüssel stimmt nicht. Er hat 40 Zeichen.','rot')}}
- $('los').disabled=true;$('lauf').hidden=false;msg('Wird gesendet …');
- let wl;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
- try{const extra=await wunsch();let ok=0;for(let i=0;i<alle.length;i++){$('p').value=0;if(await senden(alle[i],alle.length>1?`Video ${i+1} von ${alle.length}: `:'',extra))ok++}
-  try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;$('f').reset();memoLeeren();artWechsel();$('anweisung').hidden=true;$('dname').textContent='Video auswählen';$('p').value=0;
-  if(ok){msg('');$('stand').scrollIntoView({behavior:'smooth'})}else msg('Abgebrochen. Es wurde nichts gesendet.')}
- catch(x){sendet=null;if(x.message==='schluessel'){key='';$('zugang').hidden=false;msg('Der Schlüssel wurde nicht angenommen. Gib ihn noch einmal ein.','rot')}
-  else msg(`Das Senden ist unterbrochen (${x.message}). Tippe noch einmal auf „Senden“, dann geht es dort weiter.`,'rot')}
- finally{$('los').disabled=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}};
+ const extra=await wunsch(),jetzt=Date.now();alle.forEach((d,i)=>merken({raum:'post'+(jetzt+i),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),d,extra,zeit:jetzt,fertig:new Set}));
+ try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;$('f').reset();memoLeeren();artWechsel();$('anweisung').hidden=true;$('dname').textContent='Video auswählen';
+ await allesSenden()};
 // Beitrag: Überschrift, Sprachmemo, Gesichtsschutz
 let rek=null,memo=null,memoUhr;
-const artWechsel=()=>{const a=wert('art');$('beitrag').hidden=a!=='beitrag';$('schutzfeld').hidden=a!=='beitrag'&&a!=='story';if(a!=='beitrag'&&rek)rek.stop()};
+const artWechsel=()=>{const a=wert('art');$('beitrag').hidden=a!=='beitrag';$('schutzfeld').hidden=a!=='beitrag'&&a!=='story';$('schutz').checked=a==='beitrag';if(a!=='beitrag'&&rek)rek.stop()};
 document.querySelectorAll('[name=art]').forEach(x=>x.onchange=artWechsel);artWechsel();
 function memoLeeren(){memo=null;if($('hoeren').src)URL.revokeObjectURL($('hoeren').src);$('hoeren').removeAttribute('src');$('hoeren').hidden=$('memoweg').hidden=true;$('memo').textContent='Sprachmemo aufnehmen'}
 $('memoweg').onclick=memoLeeren;
@@ -139,7 +155,7 @@ async function medienHolen(x){const v=x.vorschau,id=x.id+'|'+v.nr;if(medien.has(
  try{const r=pakete.find(r=>r.raum===`postvor${x.id.slice(4)}n${v.nr}`),roh=async(l,i)=>{const d=r&&r.dateien.find(d=>d.n===`mira_${l}_${String(i).padStart(5,'0')}.part`);if(!d)throw 0;return Uint8Array.from(atob((await lies({typ:'datei',id:d.id})).daten),c=>c.charCodeAt(0))},js=async l=>JSON.parse(new TextDecoder().decode(await roh(l,0)));
   if(v.art==='bilder')medien.set(id,{bilder:await js('bilder00')});
   else if(v.art==='karte')medien.set(id,{karten:await Promise.all(Array.from({length:v.teile},async(_,i)=>{const datei=new File([await roh('karte000',i)],`Beitrag_${i+1}.jpg`,{type:'image/jpeg'});return{datei,url:URL.createObjectURL(datei)}}))});
-  else{const t=await Promise.all(Array.from({length:v.teile},(_,i)=>roh('vorschau',i)));medien.set(id,{kreise:v.kreise?await js('kreise00'):undefined,url:URL.createObjectURL(new Blob(t,{type:'video/mp4'}))})}}
+  else{const t=await Promise.all(Array.from({length:v.teile},(_,i)=>roh('vorschau',i)));medien.set(id,{bilder:x.schnipsel?await js('schnitt00'):undefined,kreise:v.kreise?await js('kreise00'):undefined,url:URL.createObjectURL(new Blob(t,{type:'video/mp4'}))})}}
  catch(e){medien.delete(id)}zeigen()}
 async function antworten(x,aktion,kreise,mehr){const e=entwurf.get(x.id)||{};const a={id:x.id,nr:x.vorschau.nr,aktion,ueberschrift:(e.titel??x.ueberschrift??'').trim(),...(e.titelbild!=null?{titelbild:e.titelbild}:{}),text:(e.text??x.text??'').trim(),...(kreise?{kreise}:{}),...(mehr||{})};
  beantwortet.set(x.id,a);zeigen();try{await post({raum:'poststatus',typ:'fertig',lauf:'antwort1',info:{antworten:[...beantwortet.values()].slice(-4)}})}
@@ -153,7 +169,7 @@ async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({t
   $('zeit').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';zeigen()}
  catch(e){if(e.message==='schluessel'){key='';for(const n of['ca_senden','ca_studio'])try{localStorage.removeItem(n)}catch(f){}$('zugang').hidden=false;schluesselInfo.textContent='Der Schlüssel stimmt nicht. Gib ihn noch einmal ein.';schluesselInfo.className='rot'}$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
 function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
- for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Dein PC holt es ab, sobald er wach ist.',phase:'google'});
+ for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Du kannst die App jetzt schließen. Schneiden und Hochladen macht dein PC.',phase:'google'});
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
   const aus=['fertig','gestoppt','fehler'].includes(x.phase),stopp=!aus&&x.phase!=='stoppt'&&(abbruch.includes(x.id)||gestoppt.has(x.id));
@@ -238,15 +254,25 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.plattformen)li.append(haken(x,neu));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
- if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&x.ueberschrift!=null)li.append(titelbildWahl(x,vi,neu));if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
+ if(frei&&x.schnipsel&&m&&m.bilder)li.append(schnipselWahl(x,m,li,neu));
+ if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne',hidden:!!(x.schnipsel&&!m.kreise)}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&x.ueberschrift!=null)li.append(titelbildWahl(x,vi,neu));if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
  if(frei){const e=entwurf.get(x.id)||{};if(x.ueberschrift!=null){const i=neu('input',{type:'text',maxLength:70,value:e.titel??x.ueberschrift}),l=neu('label',{textContent:'Überschrift'});const p=neu('button',{type:'button',textContent:'Mit neuer Überschrift erstellen',hidden:(e.titel??x.ueberschrift)===x.ueberschrift});
    const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))||!p.hidden});i.oninput=()=>{entwurf.set(x.id,{...entwurf.get(x.id),titel:i.value});p.hidden=i.value.trim()===x.ueberschrift;ja.disabled=!p.hidden||!(m&&m.url)};
    const a=neu('textarea',{value:e.text??x.text??''}),l2=neu('label',{textContent:'Text und Hashtags'});a.oninput=()=>entwurf.set(x.id,{...entwurf.get(x.id),text:a.value});l.append(i);l2.append(a);p.onclick=()=>antworten(x,'neu');ja.onclick=()=>antworten(x,'hochladen');li.append(l,p,l2,neu('p',{textContent:'Prüfe vor dem Hochladen, ob alle Gesichter verpixelt sind.'}),ja)}
   else{const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))});ja.onclick=()=>antworten(x,'hochladen');li.append(ja)}}
  if(!aus&&!stopp&&x.phase!=='stoppt'){const k=neu('button',{type:'button',textContent:'Abbrechen'});k.onclick=()=>abbrechen(x);li.append(k)}return li}
+// Story: alle Schnipsel klein nebeneinander, Antippen spielt genau diesen Schnipsel
+function schnipselWahl(x,m,li,neu){const d=neu('div'),g=neu('div',{className:'teile'});let ende=null;
+ d.append(neu('p',{className:'k',textContent:`Deine Story in ${x.schnipsel.length} Schnipseln. Tippe einen an, um ihn anzusehen.`}),g);
+ x.schnipsel.forEach(([a,b],i)=>{const k=neu('button',{type:'button',className:'teil'});k.setAttribute('aria-label',`Schnipsel ${i+1} ansehen`);
+  if(m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;
+  k.append(neu('span',{textContent:`${i+1} · ${Math.round(b-a)} s`}));
+  k.onclick=()=>{const bu=li.querySelector('.buehne'),vi=bu.querySelector('video');li.classList.add('bearbeiten');bu.hidden=false;ende=b;g.querySelectorAll('.teil').forEach(e=>e.classList.toggle('laedt',e===k));
+   if(!vi.dataset.st){vi.dataset.st=1;vi.addEventListener('timeupdate',()=>{if(ende!=null&&vi.currentTime>=ende-.05){vi.pause();ende=null}})}
+   vi.currentTime=a+.01;vi.play().catch(()=>{});bu.scrollIntoView({behavior:'smooth',block:'nearest'})};g.append(k)});return d}
 async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon oben ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
  try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
  catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
-holen();setInterval(()=>{if(!document.hidden)holen()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)holen()});
+holen().then(weiter);setInterval(()=>{if(!document.hidden)holen()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)holen().then(weiter)});
 </script></body></html>
