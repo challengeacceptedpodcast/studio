@@ -36,7 +36,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 .zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px}.liste input[type=range]{width:100%;min-height:44px;accent-color:var(--akz)}
 .liste label{display:block;font-weight:600;margin:12px 0 6px}.teile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .teil{position:relative;aspect-ratio:9/16;border-radius:10px;border:2px solid var(--rand);background:#050a15 center/cover;overflow:hidden}.teil span{position:absolute;inset:auto 0 0;background:#080e1ce6;font-size:13px;font-weight:600;text-align:center;padding:4px 2px}
-.teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt{border-color:var(--akz)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}
+.teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt{border-color:var(--akz)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}.teil.neu{animation:auf .35s both}@keyframes auf{from{opacity:0;transform:scale(.7)}}@media (prefers-reduced-motion:reduce){.teil.neu{animation:none}}
 .liste button.teil{display:block;width:100%;min-height:0;margin:0;padding:0;background:#050a15 center/cover;border-radius:10px;opacity:1}.liste button.teil.laedt{border-color:var(--akz)}.liste button.teil span{color:var(--ink)}
 .reihe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px;padding:0 14px 6px}.reihe img{width:82%;flex:none;scroll-snap-align:center;border-radius:12px;aspect-ratio:4/5;background:#050a15}
 .liste textarea.kurz{min-height:84px;margin-top:8px}
@@ -60,7 +60,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 <textarea id="anweisung" aria-label="Worum geht es?" hidden></textarea><p class="k" id="memoinfo">Claude schreibt daraus Text und Hashtags.</p></div></div>
 <label class="haken" id="schutzfeld"><input type="checkbox" id="schutz" checked><span>Alle Gesichter außer meinem verpixeln</span></label>
 <button id="los">Senden</button></form>
-<div id="lauf" hidden><p class="k">Du kannst schon das nächste Video auswählen. Warte, bis bei allen „Gesendet“ dasteht. Danach kannst du die App schließen. Schließt du sie früher, geht das Senden beim nächsten Öffnen weiter.</p></div>
+<div id="lauf" hidden><p class="k">Du kannst schon das nächste Video auswählen. Warte, bis bei allen „Gesendet“ dasteht. Danach kannst du die App schließen. Schließt du sie früher, geht das Senden beim nächsten Öffnen weiter.</p><p class="k" id="an" hidden>Tippe einmal auf den Bildschirm, damit dein Handy beim Senden anbleibt.</p></div>
 <p id="msg" role="status"></p>
 <section id="stand" hidden><h2>Deine Videos</h2><ul id="liste" class="liste"></ul></section></div>
 <div id="t2" role="tabpanel" aria-labelledby="r2" hidden><h1>Beitragsvorschläge</h1><p class="k" id="leer">Gerade ist kein Vorschlag da. Montags und donnerstags kommt ein neuer.</p><ul id="ideen" class="liste" style="margin-top:0"></ul></div>
@@ -74,7 +74,7 @@ const msg=(t,c)=>{$('msg').textContent=t;$('msg').className=c||''};
 const mb=d=>Math.max(1,Math.round(d.size/1e6));
 $('datei').onchange=()=>{const f=[...$('datei').files];$('dname').textContent=!f.length?'Video auswählen':f.length===1?`${f[0].name} (${mb(f[0])} MB)`:`${f.length} Videos ausgewählt`;msg('')};
 const b64=b=>new Promise((ok,nein)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>nein(Error('Video nicht lesbar'));r.readAsDataURL(b)});
-async function post(d){let f;for(let i=0;i<6;i++){try{const r=await(await fetch(SKRIPT,{method:'POST',body:JSON.stringify({k:key,...d})})).json();if(r.ok)return r;f=r.fehler;if(f==='schluessel')break}catch(e){f='Verbindung'}await new Promise(o=>setTimeout(o,1500*(i+1)))}throw Error(f)}
+async function post(d){let f;for(let i=0;i<6;i++){try{const r=await(await fetch(SKRIPT,{method:'POST',body:JSON.stringify({k:key,...d})})).json();if(r.ok)return r;f=r.fehler;if(f==='schluessel'||f==='typ')break}catch(e){f='Verbindung'}await new Promise(o=>setTimeout(o,1500*(i+1)))}throw Error(f)}
 const reiter=n=>{for(const i of[1,2]){$('t'+i).hidden=i!==n;$('r'+i).setAttribute('aria-selected',i===n)}scrollTo(0,0);if(n===2&&!key){$('leer').textContent='Gib zuerst im Reiter „Video senden“ deinen Studio-Schlüssel ein.'}};$('r1').onclick=()=>reiter(1);$('r2').onclick=()=>{reiter(2);holen()};
 // Schluessel sofort merken (Mira 01.01.: war nach dem Neuladen weg) und immer sagen, ob er passt
 const schluesselInfo=document.createElement('p');schluesselInfo.setAttribute('role','status');$('key').after(schluesselInfo);
@@ -90,26 +90,37 @@ const gestoppt=new Set,lokal=new Map,lager=new Map;let sendet=null,laeuft=false;
 const db=()=>new Promise((ja,nein)=>{const r=indexedDB.open('ca_warten',1);r.onupgradeneeded=()=>r.result.createObjectStore('v',{keyPath:'raum'});r.onsuccess=()=>ja(r.result);r.onerror=()=>nein(r.error)});
 const tu=async f=>{const d=await db();try{const t=d.transaction('v','readwrite'),r=f(t.objectStore('v'));await new Promise((a,b)=>{t.oncomplete=a;t.onerror=t.onabort=()=>b(t.error)});return r.result}finally{d.close()}};
 const ab=(r,w)=>{try{return w===undefined?localStorage.getItem('ca_ab_'+r):w?localStorage.setItem('ca_ab_'+r,'1'):localStorage.removeItem('ca_ab_'+r)}catch(e){}};
-async function merken(v){lager.set(v.raum,v);try{await tu(l=>l.put({raum:v.raum,lauf:v.lauf,d:v.d,extra:v.extra,zeit:v.zeit}));if(!lager.has(v.raum))await tu(l=>l.delete(v.raum))}catch(e){}}
+async function merken(v){lager.set(v.raum,v);try{await tu(l=>l.put({raum:v.raum,lauf:v.lauf,d:v.d,extra:v.extra,zeit:v.zeit,teil:v.teil}));if(!lager.has(v.raum))await tu(l=>l.delete(v.raum))}catch(e){}}
 async function vergessen(r){lager.delete(r);try{await tu(l=>l.delete(r))}catch(e){}ab(r,0)}
-async function senden(v,vor){const d=v.d,a=v,n=Math.ceil(d.size/TEIL);sendet={id:a.raum,name:d.name,prozent:Math.round(a.fertig.size/n*100)};zeigen();
- let i=0;const arb=async()=>{while(i<n&&!gestoppt.has(a.raum)){const nr=i++;if(a.fertig.has(nr))continue;
-   await post({raum:a.raum,typ:'teil',lauf:a.lauf,nr,daten:await b64(d.slice(nr*TEIL,(nr+1)*TEIL))});a.fertig.add(nr);
-   if(sendet)sendet.prozent=Math.round(a.fertig.size/n*100);msg(vor);zeigen()}};
- const e=(await Promise.allSettled(Array.from({length:12},arb))).find(r=>r.status==='rejected');
+// Schneller Weg (01.01.2027): Teile gehen direkt zu Google Drive. Klappt das nicht, geht dasselbe Teil ueber das Skript.
+const GROSS=8*1024*1024;let direkt=null;
+const adressen=async(v,nrn)=>(await post({raum:v.raum,typ:'sitzungen',lauf:v.lauf,teile:nrn.map(nr=>({nr,g:Math.min(v.teil,v.d.size-nr*v.teil)}))})).adressen;
+const hoch=(url,b,stand)=>new Promise((ja,nein)=>{const x=new XMLHttpRequest;let uhr;const ruhe=()=>{clearTimeout(uhr);uhr=setTimeout(()=>x.abort(),45000)};
+ x.open('PUT',url);x.upload.onprogress=e=>{ruhe();stand(e.loaded)};x.onload=()=>{clearTimeout(uhr);x.status===200||x.status===201?ja():nein(Error('Verbindung'))};
+ x.onerror=x.onabort=()=>{clearTimeout(uhr);stand(0);nein(Error('Verbindung'))};ruhe();x.send(b)});
+async function senden(v,vor){const d=v.d,a=v;sendet={id:a.raum,name:d.name,art:a.extra.art,prozent:0};
+ if(!v.teil){v.teil=TEIL;if(!v.fertig.size&&direkt!==false){try{await adressen({...v,teil:GROSS},[0]);direkt=true;v.teil=GROSS}catch(e){if(e.message==='schluessel')throw e;if(e.message==='typ')direkt=false}}if(!gestoppt.has(v.raum))await merken(v)}
+ const T=v.teil,n=Math.ceil(d.size/T),lage=new Map,gross=nr=>Math.min(T,d.size-nr*T);
+ const stand=()=>{if(!sendet)return;let b=0;for(const nr of a.fertig)b+=gross(nr);for(const x of lage.values())b+=x;const p=Math.min(100,Math.round(b/d.size*100));if(p!==sendet.prozent){sendet.prozent=p;zeigen()}};stand();msg(vor);zeigen();
+ let i=0;const arb=async()=>{while(i<n&&!gestoppt.has(a.raum)){const nr=i++;if(a.fertig.has(nr))continue;const b=d.slice(nr*T,(nr+1)*T);let da=false;
+   for(let k=0;T===GROSS&&direkt!==false&&k<3&&!da;k++){try{const[u]=await adressen(v,[nr]);await hoch(u,b,x=>{lage.set(nr,x);stand()});da=true}catch(e){if(e.message==='schluessel')throw e;lage.delete(nr);await new Promise(o=>setTimeout(o,1000*(k+1)))}}
+   if(!da)await post({raum:a.raum,typ:'teil',lauf:a.lauf,nr,daten:await b64(b)});
+   lage.delete(nr);a.fertig.add(nr);stand()}};
+ const e=(await Promise.allSettled(Array.from({length:T===GROSS?4:12},arb))).find(r=>r.status==='rejected');
  if(gestoppt.has(a.raum)){sendet=null;await wegraeumen(a.raum);await vergessen(a.raum);return false}
  if(e)throw e.reason;
  // Google-Skript: Infos nur bis 20.000 Zeichen, darum geht das Memo als eigener Teil
  const{memo:sm,...rest}=a.extra;if(sm)await post({raum:a.raum,typ:'teil',lauf:sm.lauf,nr:0,daten:await b64(sm.ton)});
  ab(a.raum,1);await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});
- lokal.set(a.raum,{name:d.name,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();await vergessen(a.raum);return true}
-async function allesSenden(){if(laeuft||!lager.size||!key)return 0;laeuft=true;$('lauf').hidden=false;msg('');let ok=0,nr=0,wl;
- try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ lokal.set(a.raum,{name:d.name,art:a.extra.art,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();await vergessen(a.raum);return true}
+let sperre=null;const wach=async()=>{if(!laeuft||document.hidden)return;try{if(!sperre||sperre.released)sperre=await navigator.wakeLock.request('screen')}catch(e){}$('an').hidden=!navigator.wakeLock||!!(sperre&&!sperre.released)};
+document.addEventListener('pointerdown',wach);
+async function allesSenden(){if(laeuft||!lager.size||!key)return 0;laeuft=true;$('lauf').hidden=false;msg('');let ok=0,nr=0;wach();
  try{while(lager.size){const v=[...lager.values()][0];nr++;if(await senden(v,lager.size>1||nr>1?`Noch ${lager.size} ${lager.size>1?'Videos':'Video'}`:''))ok++}
   msg('');if(ok)$('stand').scrollIntoView({behavior:'smooth'});else msg('Abgebrochen. Es wurde nichts gesendet.')}
  catch(x){sendet=null;if(x.message==='schluessel'){key='';$('zugang').hidden=false;msg('Der Schlüssel wurde nicht angenommen. Gib ihn noch einmal ein.','rot')}
   else{msg('Das Senden ist kurz unterbrochen. Es geht von selbst weiter.');setTimeout(()=>{if(!document.hidden)weiter()},6000)}}
- finally{laeuft=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}return ok}
+ finally{laeuft=false;$('lauf').hidden=true;try{sperre&&sperre.release()}catch(e){}sperre=null;holen()}return ok}
 // Nach dem Oeffnen: liegen gebliebene Videos weitersenden, nie doppelt
 let geladen=false;async function weiter(){if(laeuft||!key)return;
  if(!geladen){let l;try{l=await tu(l=>l.getAll())}catch(e){l=[]}geladen=true;for(const v of l)if(!lager.has(v.raum))lager.set(v.raum,{...v,fertig:new Set})}
@@ -250,8 +261,9 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
  const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
  li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
  if(idee){if(frei)beitragKarte(x,m,li,neu);else if(x.phase==='wartet'&&!stopp&&!beant){const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x,'Diesen Vorschlag löschen?');li.append(k)}return li}
- const lo=lokal.get(x.id);if(lo&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
+ const lo=lokal.get(x.id);if(lo&&lo.art!=='story'&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
  if(beant&&beant.aktion==='hochladen'&&!stopp)li.append(neu('progress',{max:100,value:3}));
+ if(x.phase==='google'&&!stopp)li.append(neu('progress',{max:100,ariaLabel:'Dein PC arbeitet'}));
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.plattformen)li.append(haken(x,neu));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
@@ -263,17 +275,18 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
   else{const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))});ja.onclick=()=>antworten(x,'hochladen');li.append(ja)}}
  if(!aus&&!stopp&&x.phase!=='stoppt'){const k=neu('button',{type:'button',textContent:'Abbrechen'});k.onclick=()=>abbrechen(x);li.append(k)}return li}
 // Story: alle Schnipsel klein nebeneinander, Antippen spielt genau diesen Schnipsel
+const gezeigt=new Set;
 function schnipselWahl(x,m,li,neu){const d=neu('div'),g=neu('div',{className:'teile'});let ende=null;
  d.append(neu('p',{className:'k',textContent:`Deine Story in ${x.schnipsel.length} Schnipseln. Tippe einen an, um ihn anzusehen.`}),g);
  x.schnipsel.forEach(([a,b],i)=>{const k=neu('button',{type:'button',className:'teil'});k.setAttribute('aria-label',`Schnipsel ${i+1} ansehen`);
   if(m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;
-  k.append(neu('span',{textContent:`${i+1} · ${Math.round(b-a)} s`}));
+  k.append(neu('span',{textContent:`${i+1} · ${Math.round(b-a)} s`}));if(!gezeigt.has(x.id)){k.classList.add('neu');k.style.animationDelay=i*.35+'s'}
   k.onclick=()=>{const bu=li.querySelector('.buehne'),vi=bu.querySelector('video');li.classList.add('bearbeiten');bu.hidden=false;ende=b;g.querySelectorAll('.teil').forEach(e=>e.classList.toggle('laedt',e===k));
    if(!vi.dataset.st){vi.dataset.st=1;vi.addEventListener('timeupdate',()=>{if(ende!=null&&vi.currentTime>=ende-.05){vi.pause();ende=null}})}
-   vi.currentTime=a+.01;vi.play().catch(()=>{});bu.scrollIntoView({behavior:'smooth',block:'nearest'})};g.append(k)});return d}
+   vi.currentTime=a+.01;vi.play().catch(()=>{});bu.scrollIntoView({behavior:'smooth',block:'nearest'})};g.append(k)});gezeigt.add(x.id);return d}
 async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon oben ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
  try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
  catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
-holen().then(weiter);setInterval(()=>{if(!document.hidden)holen()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)holen().then(weiter)});
+holen().then(weiter);setInterval(()=>{if(!document.hidden)holen()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){wach();holen().then(weiter)}});
 </script></body></html>
