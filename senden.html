@@ -2,9 +2,9 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#080e1c"><meta name="apple-mobile-web-app-title" content="Video senden">
+<meta name="theme-color" content="#080e1c"><meta name="apple-mobile-web-app-title" content="Video & Beiträge">
 <link rel="apple-touch-icon" href="senden-symbol.png"><link rel="icon" href="senden-symbol.png">
-<title>Video senden</title>
+<title>Video und Beiträge senden</title>
 <style>
 :root{--bg:#080e1c;--card:#111b30;--ink:#fff;--mute:#a9b4c8;--akz:#fecf16;--gut:#2ecc8a;--rot:#ff4d5e;--rand:#2c3d5c}
 @font-face{font-family:"Poppins CA";src:url("Poppins-BoldItalic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
@@ -43,8 +43,8 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 .reiter [aria-selected=true]{background:var(--akz);color:var(--bg)}.reiter button:focus-visible{outline:3px solid #fff;outline-offset:2px}.reiter i{font-style:normal;margin-left:4px}
 .liste .lesen{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:16px;margin:12px 0}
 </style></head><body><main>
-<div class="reiter" role="tablist"><button type="button" role="tab" id="r1" aria-controls="t1" aria-selected="true">Video senden</button><button type="button" role="tab" id="r2" aria-controls="t2" aria-selected="false">Beitragsvorschläge<i id="anzahl"></i></button></div>
-<div id="t1" role="tabpanel" aria-labelledby="r1"><h1>Video senden</h1>
+<div class="reiter" role="tablist"><button type="button" role="tab" id="r1" aria-controls="t1" aria-selected="true">Videos</button><button type="button" role="tab" id="r2" aria-controls="t2" aria-selected="false">Beitragsvorschläge<i id="anzahl"></i></button></div>
+<div id="t1" role="tabpanel" aria-labelledby="r1"><h1>Video und Beiträge senden</h1>
 <form id="f">
 <div id="zugang" hidden><label class="l" for="key">Dein Studio-Schlüssel</label><input type="password" id="key" autocomplete="off"><p class="k">Nur einmal nötig. Er bleibt auf diesem Handy.</p><br></div>
 <label class="datei"><span id="dname">Video auswählen</span><input type="file" id="datei" accept="video/*" multiple></label>
@@ -75,7 +75,14 @@ $('datei').onchange=()=>{const f=[...$('datei').files];$('dname').textContent=!f
 const b64=b=>new Promise((ok,nein)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>nein(Error('Video nicht lesbar'));r.readAsDataURL(b)});
 async function post(d){let f;for(let i=0;i<6;i++){try{const r=await(await fetch(SKRIPT,{method:'POST',body:JSON.stringify({k:key,...d})})).json();if(r.ok)return r;f=r.fehler;if(f==='schluessel')break}catch(e){f='Verbindung'}await new Promise(o=>setTimeout(o,1500*(i+1)))}throw Error(f)}
 const reiter=n=>{for(const i of[1,2]){$('t'+i).hidden=i!==n;$('r'+i).setAttribute('aria-selected',i===n)}scrollTo(0,0);if(n===2&&!key){$('leer').textContent='Gib zuerst im Reiter „Video senden“ deinen Studio-Schlüssel ein.'}};$('r1').onclick=()=>reiter(1);$('r2').onclick=()=>{reiter(2);holen()};
-$('key').onchange=()=>{const k=$('key').value.trim();if(/^[0-9a-f]{40}$/.test(k)){key=k;holen()}};
+// Schluessel sofort merken (Mira 01.01.: war nach dem Neuladen weg) und immer sagen, ob er passt
+const schluesselInfo=document.createElement('p');schluesselInfo.setAttribute('role','status');$('key').after(schluesselInfo);
+const merkeKey=k=>{try{localStorage.setItem('ca_senden',k);navigator.storage?.persist?.().catch(()=>{});return localStorage.getItem('ca_senden')===k}catch(e){return false}};
+$('key').oninput=()=>{const k=$('key').value.replace(/\s+/g,'').toLowerCase();schluesselInfo.className='';
+ if(!k){schluesselInfo.textContent='';return}
+ if(!/^[0-9a-f]{40}$/.test(k)){schluesselInfo.textContent=`Noch nicht vollständig: ${k.length} von 40 Zeichen.`;return}
+ key=k;const ok=merkeKey(k);schluesselInfo.textContent=ok?'Schlüssel gespeichert. Videos werden geladen …':'Dieser Tab kann nichts speichern. Öffne die Seite in einem normalen Tab, nicht im privaten.';schluesselInfo.className=ok?'gut':'rot';holen()};
+if(!key)$('zugang').hidden=false;
 const istIdee=x=>x.vorschau&&x.vorschau.art==='karte'||/^Beitrag: /.test(x.name||'');
 const auftraege=new Map,gestoppt=new Set,lokal=new Map;let sendet=null;
 async function senden(d,vor,extra){const id=[d.name,d.size,d.lastModified].join('|');
@@ -139,12 +146,12 @@ async function antworten(x,aktion,kreise,mehr){const e=entwurf.get(x.id)||{};con
  catch(f){beantwortet.delete(x.id);zeigen();msg('Das hat nicht geklappt. Versuche es noch einmal.','rot')}}
 async function wegraeumen(raum){const r=(await lies({typ:'liste'})).raeume.find(x=>x.raum===raum);if(r)await lies({typ:'erledigt',id:r.id})}
 let holt=false;
-async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({typ:'liste'})).raeume;try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;
+async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({typ:'liste'})).raeume;try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;schluesselInfo.textContent='';
   raeume=l.filter(r=>/^post\d{10,16}$/.test(r.raum)&&r.dateien.some(d=>d.n.endsWith('_fertig.json')));
   const st=l.find(r=>r.raum==='poststatus'),finde=n=>st&&st.dateien.find(d=>d.n===`mira_${n}_fertig.json`);
   const s=finde('stand001'),b=finde('abbruch1');pakete=l;vomPc=s?(await inhalt(s)).videos||[]:[];if(b)abbruch=[...new Set([...abbruch,...((await inhalt(b)).abbruch||[])])];
   $('zeit').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';zeigen()}
- catch(e){$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
+ catch(e){if(e.message==='schluessel'){key='';for(const n of['ca_senden','ca_studio'])try{localStorage.removeItem(n)}catch(f){}$('zugang').hidden=false;schluesselInfo.textContent='Der Schlüssel stimmt nicht. Gib ihn noch einmal ein.';schluesselInfo.className='rot'}$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
 function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
  for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Dein PC holt es ab, sobald er wach ist.',phase:'google'});
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
@@ -219,12 +226,17 @@ function titelbildWahl(x,vi,neu){const box=neu('div'),p=neu('p'),sek=()=>entwurf
  an=neu('button',{type:'button',textContent:'Titelbild ansehen'}),nimm=neu('button',{type:'button',textContent:'Dieses Bild als Titelbild nehmen'});
  an.onclick=()=>{vi.pause();vi.currentTime=sek()};nimm.onclick=()=>{vi.pause();entwurf.set(x.id,{...entwurf.get(x.id),titelbild:Math.round(vi.currentTime*100)/100});zeig();p.textContent+=' Gemerkt.'};
  box.append(p,an,nimm);zeig();return box}
+// Haken je Plattform (Mira 01.01.): erst ein Haken, wenn es dort wirklich oben ist
+function haken(x,neu){const g=neu('div'),w={oben:['✓ ','','gut'],laedt:['… ',' wird gerade hochgeladen',''],wartet:['○ ',' wartet',''],uebersprungen:['– ',' übersprungen',''],fehler:['✗ ',' hat nicht geklappt','rot']};
+ for(const[p,s]of Object.entries(x.plattformen)){const[a,b,c]=w[s]||w.wartet;g.append(neu('p',{className:c,textContent:a+p+b}))}return g}
 function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(document.createElement(t),o),li=neu('li');li.dataset.id=x.id;li.merk=merk;
  const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
  li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
  if(idee){if(frei)beitragKarte(x,m,li,neu);else if(x.phase==='wartet'&&!stopp&&!beant){const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x,'Diesen Vorschlag löschen?');li.append(k)}return li}
  const lo=lokal.get(x.id);if(lo&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
+ if(beant&&beant.aktion==='hochladen'&&!stopp)li.append(neu('progress',{max:100,value:3}));
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
+ if(x.plattformen)li.append(haken(x,neu));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
  if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&x.ueberschrift!=null)li.append(titelbildWahl(x,vi,neu));if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
  if(frei){const e=entwurf.get(x.id)||{};if(x.ueberschrift!=null){const i=neu('input',{type:'text',maxLength:70,value:e.titel??x.ueberschrift}),l=neu('label',{textContent:'Überschrift'});const p=neu('button',{type:'button',textContent:'Mit neuer Überschrift erstellen',hidden:(e.titel??x.ueberschrift)===x.ueberschrift});
@@ -232,7 +244,7 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
    const a=neu('textarea',{value:e.text??x.text??''}),l2=neu('label',{textContent:'Text und Hashtags'});a.oninput=()=>entwurf.set(x.id,{...entwurf.get(x.id),text:a.value});l.append(i);l2.append(a);p.onclick=()=>antworten(x,'neu');ja.onclick=()=>antworten(x,'hochladen');li.append(l,p,l2,neu('p',{textContent:'Prüfe vor dem Hochladen, ob alle Gesichter verpixelt sind.'}),ja)}
   else{const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))});ja.onclick=()=>antworten(x,'hochladen');li.append(ja)}}
  if(!aus&&!stopp&&x.phase!=='stoppt'){const k=neu('button',{type:'button',textContent:'Abbrechen'});k.onclick=()=>abbrechen(x);li.append(k)}return li}
-async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon auf Instagram ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
+async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon oben ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
  try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
  catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
