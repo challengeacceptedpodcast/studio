@@ -156,7 +156,7 @@ const memoLauf=()=>'memo'+Math.random().toString(36).slice(2,8).padEnd(6,'0');
 async function wunsch(){const art=wert('art'),e={art};if(art==='beitrag'||art==='story')e.schutz=$('schutz').checked;
  if(art==='beitrag'){e.ueberschrift=$('titel').value.trim();e.anweisung=$('anweisung').value.trim();if(memo)e.memo={typ:memo.type,lauf:memoLauf(),ton:memo}}return e}
 // Stand vom PC: Schneiden und Hochladen, mit Abbrechen
-let raeume=[],vomPc=[],abbruch=[];
+let raeume=[],vomPc=[],abbruch=[],wuensche={};
 async function lies(q){const r=await(await fetch(SKRIPT+'?'+new URLSearchParams({...q,k:key}))).json();if(!r.ok)throw Error(r.fehler);return r}
 const inhalt=async d=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await lies({typ:'datei',id:d.id})).daten),c=>c.charCodeAt(0))));
 // Vorschau: der PC legt sie als Teile in einen eigenen Raum (postvor<Zeit>n<Fassung>)
@@ -176,16 +176,16 @@ let holt=false;
 async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({typ:'liste'})).raeume;try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;schluesselInfo.textContent='';
   raeume=l.filter(r=>/^post\d{10,16}$/.test(r.raum)&&r.dateien.some(d=>d.n.endsWith('_fertig.json')));
   const st=l.find(r=>r.raum==='poststatus'),finde=n=>st&&st.dateien.find(d=>d.n===`mira_${n}_fertig.json`);
-  const s=finde('stand001'),b=finde('abbruch1');pakete=l;vomPc=s?(await inhalt(s)).videos||[]:[];if(b)abbruch=[...new Set([...abbruch,...((await inhalt(b)).abbruch||[])])];
+  const s=finde('stand001'),b=finde('abbruch1');pakete=l;vomPc=s?(await inhalt(s)).videos||[]:[];if(b){const w=await inhalt(b);abbruch=[...new Set([...abbruch,...(w.abbruch||[])])];for(const[i,q]of Object.entries(w.wuensche||{}))if(!(wuensche[i]?.t>=q.t))wuensche[i]=q}
   $('zeit').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';zeigen()}
  catch(e){if(e.message==='schluessel'){key='';for(const n of['ca_senden','ca_studio'])try{localStorage.removeItem(n)}catch(f){}$('zugang').hidden=false;schluesselInfo.textContent='Der Schlüssel stimmt nicht. Gib ihn noch einmal ein.';schluesselInfo.className='rot'}$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
-function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
- for(const l of lager.values())if(l.raum!==sendet?.id)v.push({id:l.raum,name:l.d.name,text:gestoppt.has(l.raum)?'Wird abgebrochen …':'Ist als Nächstes dran.',phase:'sendet'});
+function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird gelöscht …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
+ for(const l of lager.values())if(l.raum!==sendet?.id)v.push({id:l.raum,name:l.d.name,text:gestoppt.has(l.raum)?'Wird gelöscht …':'Ist als Nächstes dran.',phase:'sendet'});
  for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Du kannst die App jetzt schließen. Schneiden und Hochladen macht dein PC.',phase:'google'});
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
   const aus=['fertig','gestoppt','fehler'].includes(x.phase),stopp=!aus&&x.phase!=='stoppt'&&(abbruch.includes(x.id)||gestoppt.has(x.id));
-  const merk=JSON.stringify([x,stopp,beant,!!(m&&m.url),m&&m.bilder?m.bilder.length:0,!!(m&&m.karten)]),da=alt.get(x.id);if(da&&(da.merk===merk||da.classList.contains('bearbeiten')&&x.phase==='freigabe'&&!stopp&&!beant))return da;
+  const merk=JSON.stringify([x,stopp,wartetAuf(x),beant,!!(m&&m.url),m&&m.bilder?m.bilder.length:0,!!(m&&m.karten)]),da=alt.get(x.id);if(da&&(da.merk===merk||da.classList.contains('bearbeiten')&&x.phase==='freigabe'&&!stopp&&!beant))return da;
   return karte(x,m,beant,aus,stopp,merk)});
  const ideen=neu.filter((l,i)=>istIdee(v[i])),videos=neu.filter((l,i)=>!istIdee(v[i]));
  for(const[n,a]of[['liste',videos],['ideen',ideen]])if(a.length!==$(n).children.length||a.some((l,i)=>l!==$(n).children[i]))$(n).replaceChildren(...a);
@@ -259,7 +259,7 @@ function haken(x,neu){const g=neu('div'),w={oben:['✓ ','','gut'],laedt:['… '
  for(const[p,s]of Object.entries(x.plattformen)){const[a,b,c]=w[s]||w.wartet;g.append(neu('p',{className:c,textContent:a+p+b}))}return g}
 function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(document.createElement(t),o),li=neu('li');li.dataset.id=x.id;li.merk=merk;
  const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
- li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
+ li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Wird gelöscht …':wartetAuf(x)?(wuensche[x.id].a==='pause'?'Wird pausiert …':'Geht gleich weiter …'):beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
  if(idee){if(frei)beitragKarte(x,m,li,neu);else if(x.phase==='wartet'&&!stopp&&!beant){const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x,'Diesen Vorschlag löschen?');li.append(k)}return li}
  const lo=lokal.get(x.id);if(lo&&lo.art!=='story'&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
  if(beant&&beant.aktion==='hochladen'&&!stopp)li.append(neu('progress',{max:100,value:3}));
@@ -273,7 +273,12 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
    const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))||!p.hidden});i.oninput=()=>{entwurf.set(x.id,{...entwurf.get(x.id),titel:i.value});p.hidden=i.value.trim()===x.ueberschrift;ja.disabled=!p.hidden||!(m&&m.url)};
    const a=neu('textarea',{value:e.text??x.text??''}),l2=neu('label',{textContent:'Text und Hashtags'});a.oninput=()=>entwurf.set(x.id,{...entwurf.get(x.id),text:a.value});l.append(i);l2.append(a);p.onclick=()=>antworten(x,'neu');ja.onclick=()=>antworten(x,'hochladen');li.append(l,p,l2,neu('p',{textContent:'Prüfe vor dem Hochladen, ob alle Gesichter verpixelt sind.'}),ja)}
   else{const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))});ja.onclick=()=>antworten(x,'hochladen');li.append(ja)}}
- if(!aus&&!stopp&&x.phase!=='stoppt'){const k=neu('button',{type:'button',textContent:'Abbrechen'});k.onclick=()=>abbrechen(x);li.append(k)}return li}
+ if(!aus&&!stopp&&(x.phase!=='stoppt'||x.knopf)){const z=neu('div',{className:'zeile'});if(x.knopf&&!wartetAuf(x)){const w=neu('button',{type:'button',textContent:x.knopf==='pause'?'Pausieren':'Weiter hochladen',className:x.knopf==='weiter'?'ja':''});w.onclick=()=>wuenschen(x);z.append(w)}
+  const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x);z.append(k);li.append(z)}return li}
+// Pausieren und Weiter: der PC holt den Wunsch ab
+const wartetAuf=x=>{const w=wuensche[x.id];return!!(w&&x.knopf===w.a&&Date.now()-w.t<9e5)};
+async function wuenschen(x){const vor=wuensche[x.id];wuensche[x.id]={a:x.knopf,t:Date.now()};zeigen();try{await melden()}catch(e){if(vor)wuensche[x.id]=vor;else delete wuensche[x.id];zeigen();msg('Das hat nicht geklappt. Versuche es noch einmal.','rot')}}
+const melden=()=>post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch,wuensche:Object.fromEntries(Object.entries(wuensche).sort((a,b)=>a[1].t-b[1].t).slice(-30))}});
 // Story: alle Schnipsel klein nebeneinander, Antippen spielt genau diesen Schnipsel
 const gezeigt=new Set;
 function schnipselWahl(x,m,li,neu){const d=neu('div'),g=neu('div',{className:'teile'});let ende=null;
@@ -284,9 +289,9 @@ function schnipselWahl(x,m,li,neu){const d=neu('div'),g=neu('div',{className:'te
   k.onclick=()=>{const bu=li.querySelector('.buehne'),vi=bu.querySelector('video');li.classList.add('bearbeiten');bu.hidden=false;ende=b;g.querySelectorAll('.teil').forEach(e=>e.classList.toggle('laedt',e===k));
    if(!vi.dataset.st){vi.dataset.st=1;vi.addEventListener('timeupdate',()=>{if(ende!=null&&vi.currentTime>=ende-.05){vi.pause();ende=null}})}
    vi.currentTime=a+.01;vi.play().catch(()=>{});bu.scrollIntoView({behavior:'smooth',block:'nearest'})};g.append(k)});gezeigt.add(x.id);return d}
-async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon oben ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
+async function abbrechen(x,frage){if(!confirm(frage||(['laedt','stoppt','pausiert'].includes(x.phase)?'Wirklich löschen? Was schon oben ist, bleibt dort. Der Rest wird nicht hochgeladen.':'Dieses Video wirklich löschen? Es wird nichts hochgeladen.')))return;
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
- try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
- catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
-holen().then(weiter);let zuletzt=0;setInterval(()=>{if(document.hidden)return;const eilig=raeume.length||vomPc.some(x=>['schneidet','laedt'].includes(x.phase));if(Date.now()-zuletzt>(eilig?8000:20000)){zuletzt=Date.now();holen()}},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){wach();holen().then(weiter)}});
+ try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await melden();zeigen()}
+ catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Löschen hat nicht geklappt. Versuche es noch einmal.','rot')}}
+holen().then(weiter);let zuletzt=0;setInterval(()=>{if(document.hidden)return;const eilig=raeume.length||vomPc.some(x=>['schneidet','laedt','stoppt'].includes(x.phase)||wartetAuf(x));if(Date.now()-zuletzt>(eilig?8000:20000)){zuletzt=Date.now();holen()}},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){wach();holen().then(weiter)}});
 </script></body></html>
