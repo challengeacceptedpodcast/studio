@@ -23,24 +23,28 @@ button,.datei{display:grid;place-items:center;width:100%;min-height:58px;padding
 .datei input{position:absolute;opacity:0;inset:0;width:100%;height:100%}button:disabled{opacity:.45}
 #lauf{margin-top:20px}progress{width:100%;height:14px;accent-color:var(--akz)}
 #msg{margin-top:14px;min-height:1.5em}.gut{color:var(--gut)}.rot{color:var(--rot)}.k{font-size:15px;color:var(--mute);margin:8px 0 0}
-#liste{list-style:none;margin:28px 0 0;padding:0}#liste li{background:var(--card);border-radius:14px;padding:14px;margin-top:10px}
-#liste b{display:block;overflow-wrap:anywhere}#liste p{margin:4px 0 8px;color:var(--mute);font-size:15px}#liste p.rot{color:var(--rot)}
-#liste button{min-height:46px;background:none;border:2px solid var(--rand);color:var(--ink);font-size:16px;margin-top:8px}h2{font-size:20px;margin:32px 0 0}
+.liste{list-style:none;margin:28px 0 0;padding:0}.liste li{background:var(--card);border-radius:14px;padding:14px;margin-top:10px}
+.liste b{display:block;overflow-wrap:anywhere}.liste p{margin:4px 0 8px;color:var(--mute);font-size:15px}.liste p.rot{color:var(--rot)}
+.liste button{min-height:46px;background:none;border:2px solid var(--rand);color:var(--ink);font-size:16px;margin-top:8px}h2{font-size:20px;margin:32px 0 0}
 textarea{width:100%;min-height:150px;font:17px/1.4 system-ui;padding:12px;border-radius:12px;border:1px solid var(--rand);background:#050a15;color:var(--ink);color-scheme:dark;resize:vertical}
-.feld{margin-bottom:22px}.zweit{background:var(--card);color:var(--ink);border:2px solid var(--rand)}#memo.an,#liste .an{background:var(--rot);color:#fff;border-color:var(--rot)}
+.feld{margin-bottom:22px}.zweit{background:var(--card);color:var(--ink);border:2px solid var(--rand)}#memo.an,.liste .an{background:var(--rot);color:#fff;border-color:var(--rot)}
 audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center;min-height:48px;margin-bottom:22px;font-weight:600}.haken input{width:26px;height:26px;flex:none;accent-color:var(--akz)}
-#liste .ja{background:var(--akz);color:var(--bg);border-color:var(--akz)}#liste video{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000;margin:10px 0}
-#liste .buehne{position:relative;width:fit-content;margin:10px auto;overflow:hidden;border-radius:12px}#liste .buehne video{width:auto;max-width:100%;margin:0}
+.liste .ja{background:var(--akz);color:var(--bg);border-color:var(--akz)}.liste video{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000;margin:10px 0}
+.liste .buehne{position:relative;width:fit-content;margin:10px auto;overflow:hidden;border-radius:12px}.liste .buehne video{width:auto;max-width:100%;margin:0}
 .ebene{position:absolute;inset:0;touch-action:none}.kreis{position:absolute;border-radius:50%;transform:translate(-50%,-50%);border:3px solid #fff;background:#080e1c99;box-shadow:0 0 0 2px #080e1c;cursor:grab}
 .kreis.wahl{border-color:var(--akz);background:#fecf1655}.kreis.gesicht{border:2px dashed #fff;background:none;box-shadow:none;pointer-events:none}
-.zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px}#liste input[type=range]{width:100%;min-height:44px;accent-color:var(--akz)}
-#liste label{display:block;font-weight:600;margin:12px 0 6px}.teile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px}.liste input[type=range]{width:100%;min-height:44px;accent-color:var(--akz)}
+.liste label{display:block;font-weight:600;margin:12px 0 6px}.teile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .teil{position:relative;aspect-ratio:9/16;border-radius:10px;border:2px solid var(--rand);background:#050a15 center/cover;overflow:hidden}.teil span{position:absolute;inset:auto 0 0;background:#080e1ce6;font-size:13px;font-weight:600;text-align:center;padding:4px 2px}
 .teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt{border-color:var(--akz)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}
 .reihe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px;padding:0 14px 6px}.reihe img{width:82%;flex:none;scroll-snap-align:center;border-radius:12px;aspect-ratio:4/5;background:#050a15}
-#liste textarea.kurz{min-height:84px;margin-top:8px}
+.liste textarea.kurz{min-height:84px;margin-top:8px}
+.reiter{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:0 0 24px;background:var(--card);border-radius:16px}.reiter button{min-height:52px;padding:8px;background:none;color:var(--ink);font-size:16px}
+.reiter [aria-selected=true]{background:var(--akz);color:var(--bg)}.reiter button:focus-visible{outline:3px solid #fff;outline-offset:2px}.reiter i{font-style:normal;margin-left:4px}
+.liste .lesen{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:16px;margin:12px 0}
 </style></head><body><main>
-<h1>Video senden</h1>
+<div class="reiter" role="tablist"><button type="button" role="tab" id="r1" aria-controls="t1" aria-selected="true">Video senden</button><button type="button" role="tab" id="r2" aria-controls="t2" aria-selected="false">Beitragsvorschläge<i id="anzahl"></i></button></div>
+<div id="t1" role="tabpanel" aria-labelledby="r1"><h1>Video senden</h1>
 <form id="f">
 <div id="zugang" hidden><label class="l" for="key">Dein Studio-Schlüssel</label><input type="password" id="key" autocomplete="off"><p class="k">Nur einmal nötig. Er bleibt auf diesem Handy.</p><br></div>
 <label class="datei"><span id="dname">Video auswählen</span><input type="file" id="datei" accept="video/*" multiple></label>
@@ -57,7 +61,9 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 <button id="los">Senden</button></form>
 <div id="lauf" hidden><progress id="p" max="100" value="0"></progress><p class="k">Lass diese Seite offen, bis alles gesendet ist.</p></div>
 <p id="msg" role="status"></p>
-<section id="stand" hidden><h2>Deine Videos und Beiträge</h2><ul id="liste"></ul><p class="k" id="zeit"></p></section>
+<section id="stand" hidden><h2>Deine Videos</h2><ul id="liste" class="liste"></ul></section></div>
+<div id="t2" role="tabpanel" aria-labelledby="r2" hidden><h1>Beitragsvorschläge</h1><p class="k" id="leer">Gerade ist kein Vorschlag da. Montags und donnerstags kommt ein neuer.</p><ul id="ideen" class="liste" style="margin-top:0"></ul></div>
+<p class="k" id="zeit"></p>
 </main><script>
 const SKRIPT='https://script.google.com/macros/s/AKfycbxeOHTcxYx2NCiD2QQhk0rbq2yPcy2A8dTL87O_d8fmYbTXjUjffhLVylKoxxE81RgM/exec',TEIL=3*1024*1024,$=i=>document.getElementById(i);
 function finde(){for(const n of ['ca_senden','ca_studio']){try{const s=localStorage.getItem(n)||'';const m=s.match(/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/);if(m)return m[0]}catch(e){}}return ''}
@@ -68,6 +74,9 @@ const mb=d=>Math.max(1,Math.round(d.size/1e6));
 $('datei').onchange=()=>{const f=[...$('datei').files];$('dname').textContent=!f.length?'Video auswählen':f.length===1?`${f[0].name} (${mb(f[0])} MB)`:`${f.length} Videos ausgewählt`;msg('')};
 const b64=b=>new Promise((ok,nein)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>nein(Error('Video nicht lesbar'));r.readAsDataURL(b)});
 async function post(d){let f;for(let i=0;i<6;i++){try{const r=await(await fetch(SKRIPT,{method:'POST',body:JSON.stringify({k:key,...d})})).json();if(r.ok)return r;f=r.fehler;if(f==='schluessel')break}catch(e){f='Verbindung'}await new Promise(o=>setTimeout(o,1500*(i+1)))}throw Error(f)}
+const reiter=n=>{for(const i of[1,2]){$('t'+i).hidden=i!==n;$('r'+i).setAttribute('aria-selected',i===n)}scrollTo(0,0);if(n===2&&!key){$('leer').textContent='Gib zuerst im Reiter „Video senden“ deinen Studio-Schlüssel ein.'}};$('r1').onclick=()=>reiter(1);$('r2').onclick=()=>{reiter(2);holen()};
+$('key').onchange=()=>{const k=$('key').value.trim();if(/^[0-9a-f]{40}$/.test(k)){key=k;holen()}};
+const istIdee=x=>x.vorschau&&x.vorschau.art==='karte'||/^Beitrag: /.test(x.name||'');
 const auftraege=new Map,gestoppt=new Set;let sendet=null;
 async function senden(d,vor,extra){const id=[d.name,d.size,d.lastModified].join('|');
  if(!auftraege.has(id))auftraege.set(id,{raum:'post'+Date.now(),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),fertig:new Set});
@@ -137,13 +146,15 @@ async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({t
  catch(e){$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
 function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
  for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'Gesendet. Wartet auf deinen PC.',phase:'google'});
- v.push(...vomPc);const alt=new Map([...$('liste').children].map(l=>[l.dataset.id,l]));
+ v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
   const aus=['fertig','gestoppt','fehler'].includes(x.phase),stopp=!aus&&x.phase!=='stoppt'&&(abbruch.includes(x.id)||gestoppt.has(x.id));
   const merk=JSON.stringify([x,stopp,beant,!!(m&&m.url),!!(m&&m.bilder),!!(m&&m.karten)]),da=alt.get(x.id);if(da&&(da.merk===merk||da.classList.contains('bearbeiten')&&x.phase==='freigabe'&&!stopp&&!beant))return da;
   return karte(x,m,beant,aus,stopp,merk)});
- if(neu.length!==$('liste').children.length||neu.some((l,i)=>l!==$('liste').children[i]))$('liste').replaceChildren(...neu);
- $('stand').hidden=!v.length}
+ const ideen=neu.filter((l,i)=>istIdee(v[i])),videos=neu.filter((l,i)=>!istIdee(v[i]));
+ for(const[n,a]of[['liste',videos],['ideen',ideen]])if(a.length!==$(n).children.length||a.some((l,i)=>l!==$(n).children[i]))$(n).replaceChildren(...a);
+ const offen=v.filter(x=>istIdee(x)&&x.phase==='freigabe'&&beantwortet.get(x.id)?.nr!==x.vorschau?.nr).length;$('anzahl').textContent=offen?` (${offen})`:'';
+ if(key)$('leer').textContent='Gerade ist kein Vorschlag da. Montags und donnerstags kommt ein neuer.';$('leer').hidden=!!ideen.length;$('stand').hidden=!videos.length}
 // Kreise mit dem Finger verschieben, loeschen, dazusetzen. Masse in Tausendsteln, Zeit in Bildern (30 je Sekunde)
 function kreisWerkzeug(x,m,bu,vi,li,neu){const box=neu('div'),start=neu('button',{type:'button',textContent:'Verpixelung ändern'});box.append(start);
  start.onclick=()=>{li.classList.add('bearbeiten');vi.pause();vi.controls=false;start.hidden=true;
@@ -184,9 +195,10 @@ function beitragKarte(x,m,li,neu){const e=()=>entwurf.get(x.id)||{},merke=o=>ent
  if(x.hinweis)li.append(neu('p',{className:'rot',textContent:x.hinweis}));
  if(!(m&&m.karten)){li.append(neu('p',{textContent:'Bilder werden geladen …'}));return}
  const r=neu('div',{className:'reihe'});m.karten.forEach((c,i)=>r.append(neu('img',{src:c.url,alt:`Bild ${i+1} von ${m.karten.length}`})));li.append(r);
- const dateien=m.karten.map(c=>c.datei);if(navigator.canShare&&navigator.canShare({files:dateien}))li.append(kn('Bilder sichern oder teilen','',()=>navigator.share({files:dateien}).catch(()=>{})));
- const t=neu('textarea',{value:e().text??x.text}),l=neu('label',{textContent:'Text und Hashtags'});t.oninput=()=>merke({text:t.value});l.append(t);li.append(l);
- const ja=kn('Hochladen','ja',()=>{if(confirm('Diesen Beitrag jetzt auf Instagram hochladen?'))antworten(x,'hochladen')});
+ const text=neu('p',{className:'lesen',textContent:e().text??x.text}),feld=neu('div');li.append(text);
+ const dateien=m.karten.map(c=>c.datei);if(navigator.canShare&&navigator.canShare({files:dateien}))feld.append(kn('Bilder sichern oder teilen','',()=>navigator.share({files:dateien}).catch(()=>{})));
+ const t=neu('textarea',{value:e().text??x.text}),l=neu('label',{textContent:'Text und Hashtags'});t.oninput=()=>{merke({text:t.value});text.textContent=t.value};l.append(t);feld.prepend(l);
+ const ja=kn('In Ordnung, hochladen','ja',()=>{if(confirm('Diesen Beitrag jetzt auf Instagram hochladen?'))antworten(x,'hochladen')});
  const l2=neu('label',{textContent:'Was soll anders sein?'}),auf=kn('Sprachmemo aufnehmen','',null),hoer=neu('audio',{controls:true,hidden:true}),w=neu('textarea',{className:'kurz',value:e().wunsch||'',placeholder:'Oder hier schreiben',ariaLabel:'Was soll anders sein?'}),
   los=kn('Ändern lassen','',null),info=neu('p',{className:'rot'});let rek=null,ton=e().ton||null,uhr;
  const stand=()=>{los.disabled=!!rek||!ton&&!w.value.trim();ja.disabled=!!rek||!!ton||!!w.value.trim();hoer.hidden=!ton;if(ton&&!hoer.src)hoer.src=URL.createObjectURL(ton);if(!rek)auf.textContent=ton?'Neu aufnehmen':'Sprachmemo aufnehmen'};
@@ -198,11 +210,12 @@ function beitragKarte(x,m,li,neu){const e=()=>entwurf.get(x.id)||{},merke=o=>ent
  los.onclick=async()=>{los.disabled=true;los.textContent='Wird gesendet …';li.classList.add('bearbeiten');try{if(ton)await post({raum:`postmemo${x.id.slice(4)}n${x.vorschau.nr}`,typ:'teil',lauf:memoLauf(),nr:0,daten:await b64(ton)});
    const mehr={wunsch:w.value.trim(),...(ton?{memo:true,memotyp:ton.type}:{})},txt=e().text;li.classList.remove('bearbeiten');entwurf.delete(x.id);if(txt!=null)merke({text:txt});await antworten(x,'neu',null,mehr);entwurf.delete(x.id)}
   catch(f){li.classList.remove('bearbeiten');los.textContent='Ändern lassen';info.textContent='Das hat nicht geklappt. Versuche es noch einmal.';stand()}};
- li.append(l2,auf,hoer,w,los,info,ja,kn('Verwerfen','',()=>{if(confirm('Diesen Vorschlag verwerfen?'))antworten(x,'verwerfen')}));stand()}
+ feld.append(l2,auf,hoer,w,los,info);const auf2=kn('Bearbeiten','',()=>{merke({offen:!e().offen});zu()}),zu=()=>{const o=!!e().offen;feld.hidden=!o;text.hidden=o;auf2.textContent=o?'Bearbeiten schließen':'Bearbeiten';auf2.setAttribute('aria-expanded',o)};
+ li.append(feld,ja,auf2,kn('Löschen','',()=>{if(confirm('Diesen Vorschlag löschen?'))antworten(x,'verwerfen')}));zu();stand()}
 function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(document.createElement(t),o),li=neu('li');li.dataset.id=x.id;li.merk=merk;
- const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=x.vorschau&&x.vorschau.art==='karte';
- li.append(neu('b',{textContent:x.name}),neu('p',{className:x.phase==='fertig'?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird verworfen …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
- if(idee){if(frei)beitragKarte(x,m,li,neu);return li}
+ const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
+ li.append(neu('b',{textContent:x.name}),neu('p',{className:x.phase==='fertig'?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
+ if(idee){if(frei)beitragKarte(x,m,li,neu);else if(x.phase==='wartet'&&!stopp&&!beant){const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x,'Diesen Vorschlag löschen?');li.append(k)}return li}
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
  if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
@@ -211,7 +224,7 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
    const a=neu('textarea',{value:e.text??x.text??''}),l2=neu('label',{textContent:'Text und Hashtags'});a.oninput=()=>entwurf.set(x.id,{...entwurf.get(x.id),text:a.value});l.append(i);l2.append(a);p.onclick=()=>antworten(x,'neu');ja.onclick=()=>antworten(x,'hochladen');li.append(l,p,l2,neu('p',{textContent:'Prüfe vor dem Hochladen, ob alle Gesichter verpixelt sind.'}),ja)}
   else{const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))});ja.onclick=()=>antworten(x,'hochladen');li.append(ja)}}
  if(!aus&&!stopp&&x.phase!=='stoppt'){const k=neu('button',{type:'button',textContent:'Abbrechen'});k.onclick=()=>abbrechen(x);li.append(k)}return li}
-async function abbrechen(x){if(!confirm(x.phase==='laedt'?'Hochladen stoppen? Was schon auf Instagram ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.'))return;
+async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochladen stoppen? Was schon auf Instagram ist, bleibt dort.':'Dieses Video abbrechen? Es wird nichts hochgeladen.')))return;
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
  try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
  catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
