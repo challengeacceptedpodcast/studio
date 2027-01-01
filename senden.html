@@ -36,7 +36,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 .zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px}.liste input[type=range]{width:100%;min-height:44px;accent-color:var(--akz)}
 .liste label{display:block;font-weight:600;margin:12px 0 6px}.teile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .teil{position:relative;aspect-ratio:9/16;border-radius:10px;border:2px solid var(--rand);background:#050a15 center/cover;overflow:hidden}.teil span{position:absolute;inset:auto 0 0;background:#080e1ce6;font-size:13px;font-weight:600;text-align:center;padding:4px 2px}
-.teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt{border-color:var(--akz)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}.teil.neu{animation:auf .35s both}@keyframes auf{from{opacity:0;transform:scale(.7)}}@media (prefers-reduced-motion:reduce){.teil.neu{animation:none}}
+.teil.oben{border-color:var(--gut)}.teil.oben span{color:var(--gut)}.teil.laedt,.teil.schneidet{border-color:var(--akz)}.teil.fertig{border-color:var(--gut)}.teil.laedt span{color:var(--akz)}.teil.wartet{opacity:.65}.teil.neu{animation:auf .35s both}@keyframes auf{from{opacity:0;transform:scale(.7)}}@media (prefers-reduced-motion:reduce){.teil.neu{animation:none}}
 .liste button.teil{display:block;width:100%;min-height:0;margin:0;padding:0;background:#050a15 center/cover;border-radius:10px;opacity:1}.liste button.teil.laedt{border-color:var(--akz)}.liste button.teil span{color:var(--ink)}
 .reihe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px;padding:0 14px 6px}.reihe img{width:82%;flex:none;scroll-snap-align:center;border-radius:12px;aspect-ratio:4/5;background:#050a15}
 .liste textarea.kurz{min-height:84px;margin-top:8px}
@@ -161,7 +161,7 @@ async function lies(q){const r=await(await fetch(SKRIPT+'?'+new URLSearchParams(
 const inhalt=async d=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await lies({typ:'datei',id:d.id})).daten),c=>c.charCodeAt(0))));
 // Vorschau: der PC legt sie als Teile in einen eigenen Raum (postvor<Zeit>n<Fassung>)
 let pakete=[];const medien=new Map,entwurf=new Map,beantwortet=new Map;
-async function medienHolen(x){const v=x.vorschau,id=x.id+'|'+v.nr;if(medien.has(id))return;medien.set(id,{laedt:1});
+async function medienHolen(x){const v=x.vorschau,id=x.id+'|'+v.nr;if(medien.has(id))return;let vor;for(const[k,m]of medien)if(k.startsWith(x.id+'|')&&m.bilder)vor=m.bilder;medien.set(id,{laedt:1,...(v.art==='bilder'&&vor?{bilder:vor}:{})});
  for(const[k,m]of medien)if(k.startsWith(x.id+'|')&&k!==id){for(const u of[m.url,...(m.karten||[]).map(c=>c.url)])if(u)URL.revokeObjectURL(u);medien.delete(k)}
  try{const r=pakete.find(r=>r.raum===`postvor${x.id.slice(4)}n${v.nr}`),roh=async(l,i)=>{const d=r&&r.dateien.find(d=>d.n===`mira_${l}_${String(i).padStart(5,'0')}.part`);if(!d)throw 0;return Uint8Array.from(atob((await lies({typ:'datei',id:d.id})).daten),c=>c.charCodeAt(0))},js=async l=>JSON.parse(new TextDecoder().decode(await roh(l,0)));
   if(v.art==='bilder')medien.set(id,{bilder:await js('bilder00')});
@@ -185,7 +185,7 @@ function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sende
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
   const aus=['fertig','gestoppt','fehler'].includes(x.phase),stopp=!aus&&x.phase!=='stoppt'&&(abbruch.includes(x.id)||gestoppt.has(x.id));
-  const merk=JSON.stringify([x,stopp,beant,!!(m&&m.url),!!(m&&m.bilder),!!(m&&m.karten)]),da=alt.get(x.id);if(da&&(da.merk===merk||da.classList.contains('bearbeiten')&&x.phase==='freigabe'&&!stopp&&!beant))return da;
+  const merk=JSON.stringify([x,stopp,beant,!!(m&&m.url),m&&m.bilder?m.bilder.length:0,!!(m&&m.karten)]),da=alt.get(x.id);if(da&&(da.merk===merk||da.classList.contains('bearbeiten')&&x.phase==='freigabe'&&!stopp&&!beant))return da;
   return karte(x,m,beant,aus,stopp,merk)});
  const ideen=neu.filter((l,i)=>istIdee(v[i])),videos=neu.filter((l,i)=>!istIdee(v[i]));
  for(const[n,a]of[['liste',videos],['ideen',ideen]])if(a.length!==$(n).children.length||a.some((l,i)=>l!==$(n).children[i]))$(n).replaceChildren(...a);
@@ -266,7 +266,7 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
  if(x.phase==='google'&&!stopp)li.append(neu('progress',{max:100,ariaLabel:'Dein PC arbeitet'}));
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.plattformen)li.append(haken(x,neu));
- if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
+ if(x.teile){let frisch=0;const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',fertig:'✓ fertig',schneidet:'schneidet …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));const sch=x.id+'#'+i;if(t==='fertig'&&!gezeigt.has(sch)){gezeigt.add(sch);k.classList.add('neu');k.style.animationDelay=frisch++*.3+'s'}g.append(k)});li.append(g)}
  if(frei&&x.schnipsel&&m&&m.bilder)li.append(schnipselWahl(x,m,li,neu));
  if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne',hidden:!!(x.schnipsel&&!m.kreise)}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&x.ueberschrift!=null)li.append(titelbildWahl(x,vi,neu));if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
  if(frei){const e=entwurf.get(x.id)||{};if(x.ueberschrift!=null){const i=neu('input',{type:'text',maxLength:70,value:e.titel??x.ueberschrift}),l=neu('label',{textContent:'Überschrift'});const p=neu('button',{type:'button',textContent:'Mit neuer Überschrift erstellen',hidden:(e.titel??x.ueberschrift)===x.ueberschrift});
@@ -288,5 +288,5 @@ async function abbrechen(x,frage){if(!confirm(frage||(x.phase==='laedt'?'Hochlad
  gestoppt.add(x.id);zeigen();if(x.phase==='sendet')return;
  try{if(x.phase==='google')await wegraeumen(x.id);abbruch=[...new Set([...abbruch,x.id])].slice(-30);await post({raum:'poststatus',typ:'fertig',lauf:'abbruch1',info:{abbruch}});zeigen()}
  catch(e){gestoppt.delete(x.id);abbruch=abbruch.filter(i=>i!==x.id);zeigen();msg('Abbrechen hat nicht geklappt. Versuche es noch einmal.','rot')}}
-holen().then(weiter);setInterval(()=>{if(!document.hidden)holen()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){wach();holen().then(weiter)}});
+holen().then(weiter);let zuletzt=0;setInterval(()=>{if(document.hidden)return;const eilig=raeume.length||vomPc.some(x=>['schneidet','laedt'].includes(x.phase));if(Date.now()-zuletzt>(eilig?8000:20000)){zuletzt=Date.now();holen()}},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){wach();holen().then(weiter)}});
 </script></body></html>
