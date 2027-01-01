@@ -22,7 +22,7 @@ button,.datei{display:grid;place-items:center;width:100%;min-height:58px;padding
 .datei{background:var(--card);color:var(--ink);border:2px dashed var(--rand);margin-bottom:22px;overflow-wrap:anywhere;position:relative}
 .datei input{position:absolute;opacity:0;inset:0;width:100%;height:100%}button:disabled{opacity:.45}
 #lauf{margin-top:20px}progress{width:100%;height:14px;accent-color:var(--akz)}
-#msg{margin-top:14px;min-height:1.5em}.gut{color:var(--gut)}.rot{color:var(--rot)}.k{font-size:15px;color:var(--mute);margin:8px 0 0}
+#msg{margin-top:14px;min-height:1.5em}.gut,li p.gut{color:var(--gut)}.rot,li p.rot{color:var(--rot)}.k{font-size:15px;color:var(--mute);margin:8px 0 0}
 .liste{list-style:none;margin:28px 0 0;padding:0}.liste li{background:var(--card);border-radius:14px;padding:14px;margin-top:10px}
 .liste b{display:block;overflow-wrap:anywhere}.liste p{margin:4px 0 8px;color:var(--mute);font-size:15px}.liste p.rot{color:var(--rot)}
 .liste button{min-height:46px;background:none;border:2px solid var(--rand);color:var(--ink);font-size:16px;margin-top:8px}h2{font-size:20px;margin:32px 0 0}
@@ -77,7 +77,7 @@ async function post(d){let f;for(let i=0;i<6;i++){try{const r=await(await fetch(
 const reiter=n=>{for(const i of[1,2]){$('t'+i).hidden=i!==n;$('r'+i).setAttribute('aria-selected',i===n)}scrollTo(0,0);if(n===2&&!key){$('leer').textContent='Gib zuerst im Reiter „Video senden“ deinen Studio-Schlüssel ein.'}};$('r1').onclick=()=>reiter(1);$('r2').onclick=()=>{reiter(2);holen()};
 $('key').onchange=()=>{const k=$('key').value.trim();if(/^[0-9a-f]{40}$/.test(k)){key=k;holen()}};
 const istIdee=x=>x.vorschau&&x.vorschau.art==='karte'||/^Beitrag: /.test(x.name||'');
-const auftraege=new Map,gestoppt=new Set;let sendet=null;
+const auftraege=new Map,gestoppt=new Set,lokal=new Map;let sendet=null;
 async function senden(d,vor,extra){const id=[d.name,d.size,d.lastModified].join('|');
  if(!auftraege.has(id))auftraege.set(id,{raum:'post'+Date.now(),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),fertig:new Set});
  const a=auftraege.get(id),n=Math.ceil(d.size/TEIL);sendet={id:a.raum,name:d.name,prozent:0};zeigen();
@@ -88,7 +88,8 @@ async function senden(d,vor,extra){const id=[d.name,d.size,d.lastModified].join(
  if(gestoppt.has(a.raum)){sendet=null;await wegraeumen(a.raum);return false}
  // Google-Skript: Infos nur bis 20.000 Zeichen, darum geht das Memo als eigener Teil
  const{memo:sm,...rest}=extra;if(sm)await post({raum:a.raum,typ:'teil',lauf:sm.lauf,nr:0,daten:await b64(sm.ton)});
- await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});sendet=null;return true}
+ await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});
+ lokal.set(a.raum,{name:d.name,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();return true}
 $('f').onsubmit=async e=>{e.preventDefault();const alle=[...$('datei').files];
  if(!alle.length)return msg('Wähle zuerst ein Video aus.','rot');
  if(rek)return msg('Beende zuerst die Aufnahme deines Sprachmemos.','rot');
@@ -98,7 +99,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const alle=[...$('datei').files];
  let wl;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  try{const extra=await wunsch();let ok=0;for(let i=0;i<alle.length;i++){$('p').value=0;if(await senden(alle[i],alle.length>1?`Video ${i+1} von ${alle.length}: `:'',extra))ok++}
   try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;$('f').reset();memoLeeren();artWechsel();$('anweisung').hidden=true;$('dname').textContent='Video auswählen';$('p').value=0;
-  ok?msg(ok===1?'Gesendet. Dein PC holt das Video ab, sobald er wach ist.':`${ok} Videos gesendet. Dein PC holt sie ab, sobald er wach ist.`,'gut'):msg('Abgebrochen. Es wurde nichts gesendet.')}
+  if(ok){msg('');$('stand').scrollIntoView({behavior:'smooth'})}else msg('Abgebrochen. Es wurde nichts gesendet.')}
  catch(x){sendet=null;if(x.message==='schluessel'){key='';$('zugang').hidden=false;msg('Der Schlüssel wurde nicht angenommen. Gib ihn noch einmal ein.','rot')}
   else msg(`Das Senden ist unterbrochen (${x.message}). Tippe noch einmal auf „Senden“, dann geht es dort weiter.`,'rot')}
  finally{$('los').disabled=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}};
@@ -145,7 +146,7 @@ async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({t
   $('zeit').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';zeigen()}
  catch(e){$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
 function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
- for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'Gesendet. Wartet auf deinen PC.',phase:'google'});
+ for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Dein PC holt es ab, sobald er wach ist.',phase:'google'});
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
   const aus=['fertig','gestoppt','fehler'].includes(x.phase),stopp=!aus&&x.phase!=='stoppt'&&(abbruch.includes(x.id)||gestoppt.has(x.id));
@@ -214,8 +215,9 @@ function beitragKarte(x,m,li,neu){const e=()=>entwurf.get(x.id)||{},merke=o=>ent
  li.append(feld,ja,auf2,kn('Löschen','',()=>{if(confirm('Diesen Vorschlag löschen?'))antworten(x,'verwerfen')}));zu();stand()}
 function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(document.createElement(t),o),li=neu('li');li.dataset.id=x.id;li.merk=merk;
  const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
- li.append(neu('b',{textContent:x.name}),neu('p',{className:x.phase==='fertig'?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
+ li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
  if(idee){if(frei)beitragKarte(x,m,li,neu);else if(x.phase==='wartet'&&!stopp&&!beant){const k=neu('button',{type:'button',textContent:'Löschen'});k.onclick=()=>abbrechen(x,'Diesen Vorschlag löschen?');li.append(k)}return li}
+ const lo=lokal.get(x.id);if(lo&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
  if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
