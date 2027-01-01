@@ -134,12 +134,12 @@ async function medienHolen(x){const v=x.vorschau,id=x.id+'|'+v.nr;if(medien.has(
   else if(v.art==='karte')medien.set(id,{karten:await Promise.all(Array.from({length:v.teile},async(_,i)=>{const datei=new File([await roh('karte000',i)],`Beitrag_${i+1}.jpg`,{type:'image/jpeg'});return{datei,url:URL.createObjectURL(datei)}}))});
   else{const t=await Promise.all(Array.from({length:v.teile},(_,i)=>roh('vorschau',i)));medien.set(id,{kreise:v.kreise?await js('kreise00'):undefined,url:URL.createObjectURL(new Blob(t,{type:'video/mp4'}))})}}
  catch(e){medien.delete(id)}zeigen()}
-async function antworten(x,aktion,kreise,mehr){const e=entwurf.get(x.id)||{};const a={id:x.id,nr:x.vorschau.nr,aktion,ueberschrift:(e.titel??x.ueberschrift??'').trim(),text:(e.text??x.text??'').trim(),...(kreise?{kreise}:{}),...(mehr||{})};
+async function antworten(x,aktion,kreise,mehr){const e=entwurf.get(x.id)||{};const a={id:x.id,nr:x.vorschau.nr,aktion,ueberschrift:(e.titel??x.ueberschrift??'').trim(),...(e.titelbild!=null?{titelbild:e.titelbild}:{}),text:(e.text??x.text??'').trim(),...(kreise?{kreise}:{}),...(mehr||{})};
  beantwortet.set(x.id,a);zeigen();try{await post({raum:'poststatus',typ:'fertig',lauf:'antwort1',info:{antworten:[...beantwortet.values()].slice(-4)}})}
  catch(f){beantwortet.delete(x.id);zeigen();msg('Das hat nicht geklappt. Versuche es noch einmal.','rot')}}
 async function wegraeumen(raum){const r=(await lies({typ:'liste'})).raeume.find(x=>x.raum===raum);if(r)await lies({typ:'erledigt',id:r.id})}
 let holt=false;
-async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({typ:'liste'})).raeume;
+async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({typ:'liste'})).raeume;try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;
   raeume=l.filter(r=>/^post\d{10,16}$/.test(r.raum)&&r.dateien.some(d=>d.n.endsWith('_fertig.json')));
   const st=l.find(r=>r.raum==='poststatus'),finde=n=>st&&st.dateien.find(d=>d.n===`mira_${n}_fertig.json`);
   const s=finde('stand001'),b=finde('abbruch1');pakete=l;vomPc=s?(await inhalt(s)).videos||[]:[];if(b)abbruch=[...new Set([...abbruch,...((await inhalt(b)).abbruch||[])])];
@@ -213,6 +213,12 @@ function beitragKarte(x,m,li,neu){const e=()=>entwurf.get(x.id)||{},merke=o=>ent
   catch(f){li.classList.remove('bearbeiten');los.textContent='Ändern lassen';info.textContent='Das hat nicht geklappt. Versuche es noch einmal.';stand()}};
  feld.append(l2,auf,hoer,w,los,info);const auf2=kn('Bearbeiten','',()=>{merke({offen:!e().offen});zu()}),zu=()=>{const o=!!e().offen;feld.hidden=!o;text.hidden=o;auf2.textContent=o?'Bearbeiten schließen':'Bearbeiten';auf2.setAttribute('aria-expanded',o)};
  li.append(feld,ja,auf2,kn('Löschen','',()=>{if(confirm('Diesen Vorschlag löschen?'))antworten(x,'verwerfen')}));zu();stand()}
+// Titelbild: Video an die schoenste Stelle schieben, dann auf den Knopf tippen
+function titelbildWahl(x,vi,neu){const box=neu('div'),p=neu('p'),sek=()=>entwurf.get(x.id)?.titelbild??x.titelbild,
+ zeig=()=>{const s=sek();p.textContent=s==null?'Titelbild: noch keins gewählt.':`Titelbild: Bild bei ${s.toFixed(1).replace('.',',')} Sek.`;an.hidden=s==null},
+ an=neu('button',{type:'button',textContent:'Titelbild ansehen'}),nimm=neu('button',{type:'button',textContent:'Dieses Bild als Titelbild nehmen'});
+ an.onclick=()=>{vi.pause();vi.currentTime=sek()};nimm.onclick=()=>{vi.pause();entwurf.set(x.id,{...entwurf.get(x.id),titelbild:Math.round(vi.currentTime*100)/100});zeig();p.textContent+=' Gemerkt.'};
+ box.append(p,an,nimm);zeig();return box}
 function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(document.createElement(t),o),li=neu('li');li.dataset.id=x.id;li.merk=merk;
  const frei=x.phase==='freigabe'&&!stopp&&!beant,idee=istIdee(x);
  li.append(neu('b',{textContent:x.name}),neu('p',{className:(x.phase==='fertig'||x.phase==='google')&&!stopp?'gut':x.phase==='fehler'?'rot':'',textContent:stopp&&x.phase!=='sendet'?'Abbrechen ist unterwegs zum PC …':beant?(beant.aktion==='neu'?'Deine Änderung ist unterwegs zum PC …':beant.aktion==='verwerfen'?'Wird gelöscht …':'Freigegeben. Wird gleich hochgeladen.'):x.text_stand??(x.phase==='freigabe'?(idee?'Vorschlag für deinen nächsten Beitrag.':'Vorschau ist fertig.'):x.text)}));
@@ -220,7 +226,7 @@ function karte(x,m,beant,aus,stopp,merk){const neu=(t,o={})=>Object.assign(docum
  const lo=lokal.get(x.id);if(lo&&!x.vorschau&&!aus&&!stopp){lo.el??=neu('video',{src:lo.url,controls:true,playsInline:true,preload:'metadata'});li.append(lo.el)}
  if(x.prozent!=null&&!aus&&x.phase!=='freigabe')li.append(neu('progress',{max:100,value:x.prozent}));
  if(x.teile){const g=neu('div',{className:'teile'}),wort={oben:'✓ oben',laedt:'lädt …',wartet:'wartet'};x.teile.forEach((t,i)=>{const k=neu('div',{className:'teil '+(wort[t]?t:'wartet')});if(m&&m.bilder&&m.bilder[i])k.style.backgroundImage=`url(data:image/jpeg;base64,${m.bilder[i].replace(/[^A-Za-z0-9+/=]/g,'')})`;k.append(neu('span',{textContent:`${i+1} ${wort[t]||''}`}));g.append(k)});li.append(g)}
- if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
+ if(x.vorschau&&x.vorschau.art!=='bilder'&&x.phase!=='gestoppt'){if(m&&m.url){const bu=neu('div',{className:'buehne'}),vi=neu('video',{src:m.url,controls:true,playsInline:true,preload:'metadata'});bu.append(vi);li.append(bu);if(frei&&x.ueberschrift!=null)li.append(titelbildWahl(x,vi,neu));if(frei&&m.kreise)li.append(kreisWerkzeug(x,m,bu,vi,li,neu))}else li.append(neu('p',{textContent:'Vorschau wird geladen …'}))}
  if(frei){const e=entwurf.get(x.id)||{};if(x.ueberschrift!=null){const i=neu('input',{type:'text',maxLength:70,value:e.titel??x.ueberschrift}),l=neu('label',{textContent:'Überschrift'});const p=neu('button',{type:'button',textContent:'Mit neuer Überschrift erstellen',hidden:(e.titel??x.ueberschrift)===x.ueberschrift});
    const ja=neu('button',{type:'button',className:'ja',textContent:'Hochladen',disabled:!(m&&(m.url||m.bilder))||!p.hidden});i.oninput=()=>{entwurf.set(x.id,{...entwurf.get(x.id),titel:i.value});p.hidden=i.value.trim()===x.ueberschrift;ja.disabled=!p.hidden||!(m&&m.url)};
    const a=neu('textarea',{value:e.text??x.text??''}),l2=neu('label',{textContent:'Text und Hashtags'});a.oninput=()=>entwurf.set(x.id,{...entwurf.get(x.id),text:a.value});l.append(i);l2.append(a);p.onclick=()=>antworten(x,'neu');ja.onclick=()=>antworten(x,'hochladen');li.append(l,p,l2,neu('p',{textContent:'Prüfe vor dem Hochladen, ob alle Gesichter verpixelt sind.'}),ja)}
