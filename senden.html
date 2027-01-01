@@ -60,7 +60,7 @@ audio{width:100%;margin-top:10px}.haken{display:flex;gap:12px;align-items:center
 <textarea id="anweisung" aria-label="Worum geht es?" hidden></textarea><p class="k" id="memoinfo">Claude schreibt daraus Text und Hashtags.</p></div></div>
 <label class="haken" id="schutzfeld"><input type="checkbox" id="schutz" checked><span>Alle Gesichter außer meinem verpixeln</span></label>
 <button id="los">Senden</button></form>
-<div id="lauf" hidden><p class="k">Warte, bis „Gesendet“ dasteht. Danach kannst du die App schließen. Schließt du sie früher, geht das Senden beim nächsten Öffnen weiter.</p></div>
+<div id="lauf" hidden><p class="k">Du kannst schon das nächste Video auswählen. Warte, bis bei allen „Gesendet“ dasteht. Danach kannst du die App schließen. Schließt du sie früher, geht das Senden beim nächsten Öffnen weiter.</p></div>
 <p id="msg" role="status"></p>
 <section id="stand" hidden><h2>Deine Videos</h2><ul id="liste" class="liste"></ul></section></div>
 <div id="t2" role="tabpanel" aria-labelledby="r2" hidden><h1>Beitragsvorschläge</h1><p class="k" id="leer">Gerade ist kein Vorschlag da. Montags und donnerstags kommt ein neuer.</p><ul id="ideen" class="liste" style="margin-top:0"></ul></div>
@@ -103,13 +103,13 @@ async function senden(v,vor){const d=v.d,a=v,n=Math.ceil(d.size/TEIL);sendet={id
  const{memo:sm,...rest}=a.extra;if(sm)await post({raum:a.raum,typ:'teil',lauf:sm.lauf,nr:0,daten:await b64(sm.ton)});
  ab(a.raum,1);await post({raum:a.raum,typ:'fertig',lauf:a.lauf,info:{briefkasten:1,...rest,...(sm?{memo:{typ:sm.typ,lauf:sm.lauf}}:{}),name:d.name,groesse:d.size,teile:n}});
  lokal.set(a.raum,{name:d.name,url:URL.createObjectURL(d)});raeume.push({raum:a.raum,dateien:[]});sendet=null;zeigen();await vergessen(a.raum);return true}
-async function allesSenden(){if(laeuft||!lager.size||!key)return 0;laeuft=true;$('los').disabled=true;$('lauf').hidden=false;msg('');let ok=0,nr=0,wl;
+async function allesSenden(){if(laeuft||!lager.size||!key)return 0;laeuft=true;$('lauf').hidden=false;msg('');let ok=0,nr=0,wl;
  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  try{while(lager.size){const v=[...lager.values()][0];nr++;if(await senden(v,lager.size>1||nr>1?`Noch ${lager.size} ${lager.size>1?'Videos':'Video'}`:''))ok++}
   msg('');if(ok)$('stand').scrollIntoView({behavior:'smooth'});else msg('Abgebrochen. Es wurde nichts gesendet.')}
  catch(x){sendet=null;if(x.message==='schluessel'){key='';$('zugang').hidden=false;msg('Der Schlüssel wurde nicht angenommen. Gib ihn noch einmal ein.','rot')}
   else{msg('Das Senden ist kurz unterbrochen. Es geht von selbst weiter.');setTimeout(()=>{if(!document.hidden)weiter()},6000)}}
- finally{laeuft=false;$('los').disabled=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}return ok}
+ finally{laeuft=false;$('lauf').hidden=true;try{wl&&wl.release()}catch(e){}holen()}return ok}
 // Nach dem Oeffnen: liegen gebliebene Videos weitersenden, nie doppelt
 let geladen=false;async function weiter(){if(laeuft||!key)return;
  if(!geladen){let l;try{l=await tu(l=>l.getAll())}catch(e){l=[]}geladen=true;for(const v of l)if(!lager.has(v.raum))lager.set(v.raum,{...v,fertig:new Set})}
@@ -123,7 +123,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const alle=[...$('datei').files];
  if(rek)return msg('Beende zuerst die Aufnahme deines Sprachmemos.','rot');
  if(wert('art')==='beitrag'&&alle.length>1)return msg('Sende Beiträge einzeln, damit Überschrift und Memo zum Video passen.','rot');
  if(!key){key=$('key').value.trim();if(!/^[0-9a-f]{40}$/.test(key)){key='';return msg('Der Schlüssel stimmt nicht. Er hat 40 Zeichen.','rot')}}
- const extra=await wunsch(),jetzt=Date.now();alle.forEach((d,i)=>merken({raum:'post'+(jetzt+i),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),d,extra,zeit:jetzt,fertig:new Set}));
+ const extra=await wunsch(),jetzt=Date.now();alle.forEach((d,i)=>merken({raum:'post'+(jetzt+i),lauf:Math.random().toString(36).slice(2,10).padEnd(8,'0'),d,extra,zeit:jetzt,fertig:new Set}));zeigen();
  try{localStorage.setItem('ca_senden',key)}catch(e){}$('zugang').hidden=true;$('f').reset();memoLeeren();artWechsel();$('anweisung').hidden=true;$('dname').textContent='Video auswählen';
  await allesSenden()};
 // Beitrag: Überschrift, Sprachmemo, Gesichtsschutz
@@ -169,6 +169,7 @@ async function holen(){if(!key||holt)return;holt=true;try{const l=(await lies({t
   $('zeit').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';zeigen()}
  catch(e){if(e.message==='schluessel'){key='';for(const n of['ca_senden','ca_studio'])try{localStorage.removeItem(n)}catch(f){}$('zugang').hidden=false;schluesselInfo.textContent='Der Schlüssel stimmt nicht. Gib ihn noch einmal ein.';schluesselInfo.className='rot'}$('zeit').textContent='Der Stand ist gerade nicht abrufbar.'}finally{holt=false}}
 function zeigen(){const v=[];if(sendet)v.push({...sendet,text:gestoppt.has(sendet.id)?'Wird abgebrochen …':`Wird vom Handy gesendet … ${sendet.prozent} %`,phase:'sendet'});
+ for(const l of lager.values())if(l.raum!==sendet?.id)v.push({id:l.raum,name:l.d.name,text:gestoppt.has(l.raum)?'Wird abgebrochen …':'Ist als Nächstes dran.',phase:'sendet'});
  for(const r of raeume)if(!vomPc.some(x=>x.id===r.raum)&&!gestoppt.has(r.raum))v.push({id:r.raum,name:lokal.get(r.raum)?.name||'Video von '+new Date(+r.raum.slice(4)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',text:'✓ Gesendet. Du kannst die App jetzt schließen. Schneiden und Hochladen macht dein PC.',phase:'google'});
  v.push(...vomPc);const alt=new Map([...$('liste').children,...$('ideen').children].map(l=>[l.dataset.id,l]));
  const neu=v.map(x=>{if(x.vorschau&&x.phase!=='gestoppt')medienHolen(x);const m=x.vorschau&&medien.get(x.id+'|'+x.vorschau.nr),w=beantwortet.get(x.id),beant=x.phase==='freigabe'&&w&&w.nr===x.vorschau?.nr?w:null;
